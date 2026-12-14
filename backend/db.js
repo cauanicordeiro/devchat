@@ -1,0 +1,92 @@
+// backend/db.js - Conexão SQLite, criação de tabelas e seed das salas
+const sqlite3 = require('sqlite3').verbose();
+const path = require('path');
+require('dotenv').config();
+
+// Em ambientes serverless/container (Vercel, Hugging Face) só /tmp é gravável
+const isEphemeralEnv = Boolean(process.env.VERCEL || process.env.HF_SPACE_ID);
+const dbPath = process.env.DB_PATH || (isEphemeralEnv ? '/tmp/devchat.db' : path.join(__dirname, 'devchat.db'));
+
+const db = new sqlite3.Database(dbPath, (err) => {
+  if (err) {
+    console.error('Erro ao conectar com SQLite:', err.message);
+  } else {
+    console.log('SQLite conectado com sucesso!');
+    initializeDatabase();
+  }
+});
+
+// As queries aguardam a inicialização terminar (importante no cold start)
+let resolveReady;
+const ready = new Promise((resolve) => { resolveReady = resolve; });
+
+const DEFAULT_ROOMS = [
+  { slug: 'geral', name: 'Geral', description: 'Conversa livre da comunidade dev' },
+  { slug: 'javascript', name: 'JavaScript', description: 'JS, TypeScript, Node e frameworks' },
+  { slug: 'java', name: 'Java', description: 'Java, Spring e ecossistema JVM' },
+  { slug: 'carreira', name: 'Carreira', description: 'Vagas, entrevistas e crescimento profissional' },
+  { slug: 'duvidas', name: 'Dúvidas', description: 'Travou em algo? Pergunta aqui' },
+];
+
+function initializeDatabase() {
+  db.serialize(() => {
+    db.run(`
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        username TEXT UNIQUE NOT NULL,
+        password TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS rooms (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT UNIQUE NOT NULL,
+        name TEXT NOT NULL,
+        description TEXT,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+      )
+    `);
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS messages (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        room_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        content TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    db.run('CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id)');
+
+    // Seed das salas temáticas (idempotente)
+    const stmt = db.prepare('INSERT OR IGNORE INTO rooms (slug, name, description) VALUES (?, ?, ?)');
+    DEFAULT_ROOMS.forEach((room) => stmt.run(room.slug, room.name, room.description));
+    stmt.finalize(() => {
+      console.log('Banco inicializado com as salas temáticas.');
+      resolveReady();
+    });
+  });
+}
+
+// Helpers promisificados sobre o sqlite3 (callback-based)
+const run = (sql, params = []) => ready.then(() => new Promise((resolve, reject) => {
+  db.run(sql, params, function (err) {
+    if (err) reject(err);
+    else resolve({ lastID: this.lastID, changes: this.changes });
+  });
+}));
+
+const get = (sql, params = []) => ready.then(() => new Promise((resolve, reject) => {
+  db.get(sql, params, (err, row) => (err ? reject(err) : resolve(row)));
+}));
+
+const all = (sql, params = []) => ready.then(() => new Promise((resolve, reject) => {
+  db.all(sql, params, (err, rows) => (err ? reject(err) : resolve(rows)));
+}));
+
+module.exports = { db, ready, run, get, all };

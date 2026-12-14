@@ -1,0 +1,16 @@
+FROM node:20-alpine
+
+WORKDIR /app
+
+# Dependências primeiro (cache de layer); sqlite3 usa binário pré-compilado
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+COPY . .
+
+ENV NODE_ENV=production
+ENV PORT=7860
+
+EXPOSE 7860
+
+CMD ["node", "server.js"]
