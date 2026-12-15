@@ -32,6 +32,7 @@ export default function App() {
   const [messages, setMessages] = useState([]);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
+  const [naoLidas, setNaoLidas] = useState({}); // roomId -> mensagens novas em salas não abertas
   const [connected, setConnected] = useState(false);
   const [tema, setTema] = useState(temaInicial);
 
@@ -102,6 +103,9 @@ export default function App() {
 
     socket.on('message:new', (message) => {
       mesclar(message.room_id, [message]);
+      if (message.room_id !== activeRoomRef.current?.id && message.user_id !== session.user.id) {
+        setNaoLidas((prev) => ({ ...prev, [message.room_id]: (prev[message.room_id] || 0) + 1 }));
+      }
     });
 
     socket.on('room:new', (room) => {
@@ -134,6 +138,7 @@ export default function App() {
   const selectRoom = useCallback(async (room) => {
     activeRoomRef.current = room;
     setActiveRoom(room);
+    setNaoLidas((prev) => ({ ...prev, [room.id]: 0 }));
     // Mostra o que já temos na hora; o histórico fresco mescla por cima
     setMessages(cacheRef.current.get(room.id) || []);
     setOnlineUsers([]);
@@ -203,6 +208,7 @@ export default function App() {
         onSelectRoom={selectRoom}
         onCreateRoom={createRoom}
         onlineUsers={onlineUsers}
+        naoLidas={naoLidas}
         currentUser={session.user}
         onLogout={handleLogout}
       />
@@ -211,6 +217,7 @@ export default function App() {
           room={activeRoom}
           messages={messages}
           typingUsers={typingUsers}
+          onlineCount={onlineUsers.length}
           currentUser={session.user}
           onSend={sendMessage}
           onTypingChange={handleTypingChange}
