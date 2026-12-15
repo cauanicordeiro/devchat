@@ -11,9 +11,26 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
   const bottomRef = useRef(null);
   const typingTimer = useRef(null);
 
+  const listRef = useRef(null);
+  const pertoDoFimRef = useRef(true);
+
+  function aoRolar() {
+    const el = listRef.current;
+    if (!el) return;
+    pertoDoFimRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+  }
+
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages, typingUsers]);
+    const el = listRef.current;
+    if (!el) return;
+    const ultima = messages[messages.length - 1];
+    const minha = ultima && ultima.user_id === currentUser.id;
+    // Só desce sozinho se a pessoa já está perto do fim ou se a mensagem é dela:
+    // quem está lendo o histórico não é puxado para baixo.
+    if (pertoDoFimRef.current || minha) {
+      el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    }
+  }, [messages, currentUser.id]);
 
   function handleChange(event) {
     setDraft(event.target.value);
@@ -45,7 +62,7 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
         <p>{room.description}</p>
       </header>
 
-      <div className="message-list">
+      <div className="message-list" ref={listRef} onScroll={aoRolar}>
         {messages.length === 0 && (
           <p className="empty-state">Nenhuma mensagem por aqui ainda. Manda a primeira! 👋</p>
         )}
