@@ -72,7 +72,8 @@ export default function Auth({ onAuth }) {
         >
           {mode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
         </button>
-      </form>
+              </form>
+        <p className="criado-por" style={{ textAlign: 'center' }}>criado por <strong>caucode_</strong> 💛</p>
     </div>
   );
 }

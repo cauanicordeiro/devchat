@@ -37,6 +37,7 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers
         <span className="current-user">@{currentUser.username}</span>
         <button className="btn-ghost" onClick={onLogout}>Sair</button>
       </footer>
+          <p className="criado-por">criado por <strong>caucode_</strong> 💛</p>
     </aside>
   );
 }
