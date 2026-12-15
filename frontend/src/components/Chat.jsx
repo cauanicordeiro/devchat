@@ -32,8 +32,22 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
     }
   }, [messages, currentUser.id]);
 
+  const campoRef = useRef(null);
+
+  function aoTeclar(event) {
+    // No celular o Return quebra linha (envia só no botão); no desktop, Enter envia e Shift+Enter quebra linha
+    const toque = window.matchMedia('(pointer: coarse)').matches;
+    if (event.key === 'Enter' && !event.shiftKey && !toque) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  }
+
   function handleChange(event) {
     setDraft(event.target.value);
+    const campo = event.target;
+    campo.style.height = 'auto';
+    campo.style.height = `${Math.min(campo.scrollHeight, 120)}px`;
     onTypingChange(true);
     clearTimeout(typingTimer.current);
     typingTimer.current = setTimeout(() => onTypingChange(false), 1500);
@@ -45,6 +59,7 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
     if (!text) return;
     onSend(text);
     setDraft('');
+    if (campoRef.current) campoRef.current.style.height = 'auto';
     clearTimeout(typingTimer.current);
     onTypingChange(false);
   }
@@ -91,11 +106,14 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
       </div>
 
       <form className="composer" onSubmit={handleSubmit}>
-        <input
+        <textarea
+          ref={campoRef}
           value={draft}
           onChange={handleChange}
+          onKeyDown={aoTeclar}
           placeholder={`Mensagem em #${room.slug}`}
           maxLength={1000}
+          rows={1}
           aria-label="Mensagem"
         />
         <button className="btn-primary" type="submit" disabled={!draft.trim()}>
