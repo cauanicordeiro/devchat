@@ -408,37 +408,53 @@ input:focus {
     height: 100dvh;
   }
 
-  /* Sidebar vira barra superior compacta */
+  /* Sidebar vira topo em duas linhas: marca+conta / salas roláveis */
   .sidebar {
     flex-direction: row;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.6rem;
-    padding: 0.6rem 0.75rem;
-    overflow-x: auto;
-    overflow-y: hidden;
+    gap: 0.45rem 0.6rem;
+    padding: 0.55rem 0.75rem;
+    overflow: visible;
     border-right: none;
     border-bottom: 1px solid var(--border);
   }
 
   .sidebar .brand { flex-shrink: 0; }
+  .sidebar .brand h1 { font-size: 1.05rem; }
   .sidebar .brand-sub, .sidebar .online-list, .criado-por { display: none; }
 
   .room-list {
+    order: 3;
+    flex-basis: 100%;
     flex-direction: row;
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 0.4rem;
-    flex: 1;
+    padding-bottom: 0.15rem;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
   }
+  .room-list::-webkit-scrollbar { display: none; }
 
   .room-list h2 { display: none; }
-  .room-item { white-space: nowrap; padding: 0.45rem 0.7rem; }
+  .room-item { white-space: nowrap; padding: 0.45rem 0.75rem; flex-shrink: 0; }
 
   .sidebar-footer {
+    order: 2;
     border-top: none;
     padding-top: 0;
     margin-left: auto;
+    flex-shrink: 0;
+    gap: 0.4rem;
+  }
+  .sidebar-footer .current-user { font-size: 0.8rem; }
+
+  .tema-toggle {
+    order: 2;
+    margin: 0 !important;
+    padding: 0.4rem 0.6rem;
+    font-size: 0.78rem;
     flex-shrink: 0;
   }
 
