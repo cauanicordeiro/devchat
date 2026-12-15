@@ -44,6 +44,7 @@ export default function App() {
   const socketRef = useRef(null);
   const activeRoomRef = useRef(null);
   const cacheRef = useRef(new Map()); // roomId -> mensagens (histórico instantâneo ao voltar)
+  const pendentesRef = useRef([]); // envios aguardando reconexão (nunca somem)
 
   function mesclar(roomId, novas) {
     const atuais = cacheRef.current.get(roomId) || [];
@@ -88,11 +89,27 @@ export default function App() {
 
     socket.on('connect', () => {
       setConnected(true);
+      // Lista de salas sempre fresca: quem estava conectado antes de uma sala
+      // nascer (ou com o app em segundo plano) enxerga as salas novas
+      api.get('/rooms')
+        .then(({ data }) => setRooms(data))
+        .catch(() => {});
       // Reconexão: o servidor esquece a sala na queda — reentrar e recarregar o histórico
       const sala = activeRoomRef.current;
       if (sala) {
         socket.emit('room:join', { roomId: sala.id }, (ack) => {
           if (ack?.users) setOnlineUsers(ack.users);
+          // Reenvia o que ficou pendente durante a queda (ex.: restart do servidor)
+          const pendentes = pendentesRef.current.splice(0);
+          for (const p of pendentes) {
+            socket.emit('message:send', { content: p.content }, (resposta) => {
+              if (resposta?.error) {
+                const lista = (cacheRef.current.get(p.roomId) || []).filter((m) => m.id !== p.tempId);
+                cacheRef.current.set(p.roomId, lista);
+                if (activeRoomRef.current?.id === p.roomId) setMessages(lista);
+              }
+            });
+          }
         });
         api.get(`/rooms/${sala.id}/messages`)
           .then(({ data }) => mesclar(sala.id, data))
@@ -131,7 +148,17 @@ export default function App() {
       })
       .catch(() => handleLogout());
 
-    return () => disconnectSocket();
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') {
+        api.get('/rooms').then(({ data }) => setRooms(data)).catch(() => {});
+      }
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+
+    return () => {
+      document.removeEventListener('visibilitychange', aoVoltar);
+      disconnectSocket();
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session]);
 
@@ -183,8 +210,23 @@ export default function App() {
       created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
     };
     mesclar(temp.room_id, [temp]);
-    socketRef.current?.emit('message:send', { content }, (ack) => {
+    const socket = socketRef.current;
+    if (!socket || !socket.connected) {
+      // Sem conexão agora: guarda para enviar assim que reconectar e reentrar na sala
+      pendentesRef.current.push({ content, roomId: temp.room_id, tempId: temp.id });
+      return;
+    }
+    socket.emit('message:send', { content }, (ack) => {
       if (ack?.error) {
+        if (ack.error.includes('Entre em uma sala')) {
+          // Servidor reiniciou e esqueceu a sala: reentra e reenvia uma vez
+          pendentesRef.current.push({ content, roomId: temp.room_id, tempId: temp.id });
+          socket.emit('room:join', { roomId: temp.room_id }, () => {
+            const pendentes = pendentesRef.current.splice(0);
+            for (const p of pendentes) socket.emit('message:send', { content: p.content });
+          });
+          return;
+        }
         const lista = (cacheRef.current.get(temp.room_id) || []).filter((m) => m.id !== temp.id);
         cacheRef.current.set(temp.room_id, lista);
         if (activeRoomRef.current?.id === temp.room_id) setMessages(lista);
