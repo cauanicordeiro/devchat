@@ -63,13 +63,50 @@ function initializeDatabase() {
 
     db.run('CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id)');
 
-    // Seed das salas temáticas (idempotente)
-    const stmt = db.prepare('INSERT OR IGNORE INTO rooms (slug, name, description) VALUES (?, ?, ?)');
-    DEFAULT_ROOMS.forEach((room) => stmt.run(room.slug, room.name, room.description));
-    stmt.finalize(() => {
-      console.log('Banco inicializado com as salas temáticas.');
-      resolveReady();
+    // Colunas novas (resposta citada, figurinha, áudio) — adiciona só se faltar.
+    // O ready só resolve depois das alterações, para nenhuma query chegar antes.
+    const colunasNovas = [
+      ['tipo', "TEXT NOT NULL DEFAULT 'texto'"],
+      ['reply_to_id', 'INTEGER'],
+      ['sticker_id', 'TEXT'],
+      ['audio_url', 'TEXT'],
+      ['audio_duracao', 'INTEGER'],
+    ];
+    db.all('PRAGMA table_info(messages)', (err, colunas) => {
+      const existentes = new Set(err ? [] : colunas.map((c) => c.name));
+      const faltantes = colunasNovas.filter(([nome]) => !existentes.has(nome));
+      let pendentes = faltantes.length;
+      const concluir = () => {
+        pendentes -= 1;
+        if (pendentes <= 0) semearSalas();
+      };
+      if (pendentes === 0) semearSalas();
+      faltantes.forEach(([nome, tipo]) => {
+        db.run(`ALTER TABLE messages ADD COLUMN ${nome} ${tipo}`, concluir);
+      });
     });
+
+    db.run(`
+      CREATE TABLE IF NOT EXISTS reactions (
+        message_id INTEGER NOT NULL,
+        user_id INTEGER NOT NULL,
+        emoji TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (message_id, user_id, emoji),
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    function semearSalas() {
+      // Seed das salas temáticas (idempotente)
+      const stmt = db.prepare('INSERT OR IGNORE INTO rooms (slug, name, description) VALUES (?, ?, ?)');
+      DEFAULT_ROOMS.forEach((room) => stmt.run(room.slug, room.name, room.description));
+      stmt.finalize(() => {
+        console.log('Banco inicializado com as salas temáticas.');
+        resolveReady();
+      });
+    }
   });
 }
 

@@ -69,6 +69,17 @@ function createApp() {
   });
   app.post('/rooms', roomLimiter);
 
+  // Upload de áudio: teto por endereço para não virar depósito de arquivos
+  const audioLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 30,
+    keyGenerator: ipDoCliente,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Muitos áudios enviados. Aguarde um pouco.' },
+  });
+  app.post('/audio', audioLimiter);
+
   // Rota de saúde
   app.get('/', (req, res) => {
     res.json({ status: 'ok', service: 'devchat-api' });
@@ -76,6 +87,7 @@ function createApp() {
 
   app.use('/auth', require('./routes/auth'));
   app.use('/rooms', require('./routes/rooms'));
+  app.use('/audio', require('./routes/audio'));
 
   return app;
 }
