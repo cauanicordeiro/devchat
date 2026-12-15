@@ -35,6 +35,16 @@ function createApp() {
   app.use('/auth/login', loginLimiter);
   app.use('/auth/register', registerLimiter);
 
+  // Criação de salas pela comunidade: teto por endereço para evitar spam de salas
+  const roomLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Muitas salas criadas. Aguarde um pouco para criar outra.' },
+  });
+  app.post('/rooms', roomLimiter);
+
   // Rota de saúde
   app.get('/', (req, res) => {
     res.json({ status: 'ok', service: 'devchat-api' });
@@ -50,6 +60,7 @@ function createServer() {
   const app = createApp();
   const httpServer = http.createServer(app);
   const io = setupSocket(httpServer, FRONTEND_URL);
+  app.set('io', io);
   return { app, httpServer, io };
 }
 
