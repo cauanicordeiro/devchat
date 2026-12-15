@@ -1,5 +1,28 @@
 // components/Sidebar.jsx - Salas temáticas e usuários online
-export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers, currentUser, onLogout, tema, onAlternarTema }) {
+import { useState } from 'react';
+
+export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoom, onlineUsers, currentUser, onLogout, tema, onAlternarTema }) {
+  const [criando, setCriando] = useState(false);
+  const [nome, setNome] = useState('');
+  const [descricao, setDescricao] = useState('');
+  const [erro, setErro] = useState('');
+  const [enviando, setEnviando] = useState(false);
+
+  async function enviarSala(event) {
+    event.preventDefault();
+    setErro('');
+    setEnviando(true);
+    try {
+      await onCreateRoom(nome.trim(), descricao.trim());
+      setNome('');
+      setDescricao('');
+      setCriando(false);
+    } catch (err) {
+      setErro(err.response?.data?.error || 'Não deu para criar a sala agora. Tenta de novo?');
+    } finally {
+      setEnviando(false);
+    }
+  }
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -20,7 +43,40 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers
             <span className="room-name">{room.slug}</span>
           </button>
         ))}
+        <button
+          type="button"
+          className="room-item room-new"
+          onClick={() => setCriando((v) => !v)}
+          aria-expanded={criando}
+        >
+          <span className="room-hash">+</span>
+          <span className="room-name">nova sala</span>
+        </button>
       </nav>
+
+      {criando && (
+        <form className="new-room" onSubmit={enviarSala}>
+          <input
+            value={nome}
+            onChange={(e) => setNome(e.target.value)}
+            placeholder="Nome da sala (ex.: python)"
+            maxLength={30}
+            required
+            aria-label="Nome da sala"
+          />
+          <input
+            value={descricao}
+            onChange={(e) => setDescricao(e.target.value)}
+            placeholder="Descrição (opcional)"
+            maxLength={120}
+            aria-label="Descrição da sala"
+          />
+          {erro && <p className="auth-error">{erro}</p>}
+          <button className="btn-primary" type="submit" disabled={enviando || nome.trim().length < 3}>
+            {enviando ? 'Criando...' : 'Criar sala'}
+          </button>
+        </form>
+      )}
 
       <section className="online-list" aria-label="Usuários online">
         <h2>Online nesta sala — {onlineUsers.length}</h2>
