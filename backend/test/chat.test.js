@@ -160,3 +160,110 @@ test('socket: dois clientes na mesma sala trocam mensagem, presença e históric
 test('socket: conexão sem token é recusada', async () => {
   await assert.rejects(() => connectClient('token-invalido'));
 });
+
+test('recursos novos: resposta citada, figurinha, reação e áudio', async () => {
+  const ana = (await postJson('/auth/login', { username: 'ana', password: '123456' })).data;
+  const bruno = (await postJson('/auth/login', { username: 'bruno', password: '123456' })).data;
+  const rooms = (await getJson('/rooms', ana.token)).data;
+  const roomId = rooms[0].id;
+
+  const socketAna = await connectClient(ana.token);
+  const socketBruno = await connectClient(bruno.token);
+  try {
+    await emitWithAck(socketAna, 'room:join', { roomId });
+    await emitWithAck(socketBruno, 'room:join', { roomId });
+
+    // Mensagem original + resposta citando ela
+    const original = await emitWithAck(socketAna, 'message:send', { content: 'Alguém viu o deploy?' });
+    assert.equal(original.ok, true);
+    const respostaPromise = waitForEvent(socketAna, 'message:new');
+    const resposta = await emitWithAck(socketBruno, 'message:send', {
+      content: 'Vi sim, subiu!',
+      replyToId: original.message.id,
+    });
+    assert.equal(resposta.ok, true);
+    assert.equal(resposta.message.reply_to.id, original.message.id);
+    assert.equal(resposta.message.reply_to.username, 'ana');
+    assert.match(resposta.message.reply_to.trecho, /deploy/);
+    await respostaPromise;
+
+    // Citação de mensagem inexistente é recusada
+    const citacaoRuim = await emitWithAck(socketBruno, 'message:send', {
+      content: 'oi',
+      replyToId: 999999,
+    });
+    assert.ok(citacaoRuim.error);
+
+    // Figurinha válida entra; fora da lista é recusada
+    const figurinha = await emitWithAck(socketAna, 'message:send', {
+      tipo: 'figurinha',
+      stickerId: 'foguete',
+    });
+    assert.equal(figurinha.ok, true);
+    assert.equal(figurinha.message.tipo, 'figurinha');
+    assert.equal(figurinha.message.sticker_id, 'foguete');
+    const figurinhaRuim = await emitWithAck(socketAna, 'message:send', {
+      tipo: 'figurinha',
+      stickerId: 'imagem-qualquer',
+    });
+    assert.ok(figurinhaRuim.error);
+
+    // Reação: adiciona, aparece agrupada, e o segundo toque remove
+    const reacaoPromise = waitForEvent(socketAna, 'reaction:update');
+    const reacao = await emitWithAck(socketBruno, 'reaction:toggle', {
+      messageId: original.message.id,
+      emoji: '🔥',
+    });
+    assert.equal(reacao.ok, true);
+    assert.deepEqual(reacao.reactions, [{ emoji: '🔥', count: 1, users: [bruno.user.id] }]);
+    await reacaoPromise;
+    const reacaoOff = await emitWithAck(socketBruno, 'reaction:toggle', {
+      messageId: original.message.id,
+      emoji: '🔥',
+    });
+    assert.deepEqual(reacaoOff.reactions, []);
+    const reacaoRuim = await emitWithAck(socketBruno, 'reaction:toggle', {
+      messageId: original.message.id,
+      emoji: '💣',
+    });
+    assert.ok(reacaoRuim.error);
+
+    // Áudio: upload pequeno válido vira mensagem; tipo errado é recusado
+    const audioBytes = Buffer.alloc(2048, 7);
+    const upload = await fetch(`${baseUrl}/audio`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${ana.token}`, 'Content-Type': 'audio/webm' },
+      body: audioBytes,
+    });
+    assert.equal(upload.status, 201);
+    const { url } = await upload.json();
+    assert.match(url, /^\/audio\/[a-f0-9]{32}\.webm$/);
+
+    const audioMsg = await emitWithAck(socketAna, 'message:send', {
+      tipo: 'audio',
+      audioUrl: url,
+      audioDuracao: 5,
+    });
+    assert.equal(audioMsg.ok, true);
+    assert.equal(audioMsg.message.tipo, 'audio');
+    assert.equal(audioMsg.message.audio_duracao, 5);
+
+    const audioRuim = await emitWithAck(socketAna, 'message:send', {
+      tipo: 'audio',
+      audioUrl: '/audio/naoexiste.webm',
+      audioDuracao: 5,
+    });
+    assert.ok(audioRuim.error);
+
+    // Histórico traz citação e tipos novos
+    const history = await getJson(`/rooms/${roomId}/messages`, ana.token);
+    const tipos = history.data.map((m) => m.tipo);
+    assert.ok(tipos.includes('figurinha'));
+    assert.ok(tipos.includes('audio'));
+    const citada = history.data.find((m) => m.reply_to);
+    assert.equal(citada.reply_to.id, original.message.id);
+  } finally {
+    socketAna.disconnect();
+    socketBruno.disconnect();
+  }
+});
