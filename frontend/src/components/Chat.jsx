@@ -6,18 +6,27 @@ function formatTime(iso) {
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function Chat({ room, messages, typingUsers, currentUser, onSend, onTypingChange }) {
+export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onTypingChange }) {
   const [draft, setDraft] = useState('');
   const bottomRef = useRef(null);
   const typingTimer = useRef(null);
 
   const listRef = useRef(null);
   const pertoDoFimRef = useRef(true);
+  const [novasAbaixo, setNovasAbaixo] = useState(0);
 
   function aoRolar() {
     const el = listRef.current;
     if (!el) return;
     pertoDoFimRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 140;
+    if (pertoDoFimRef.current) setNovasAbaixo(0);
+  }
+
+  function irParaOFim() {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    setNovasAbaixo(0);
   }
 
   useEffect(() => {
@@ -29,6 +38,8 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
     // quem está lendo o histórico não é puxado para baixo.
     if (pertoDoFimRef.current || minha) {
       el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+    } else if (ultima) {
+      setNovasAbaixo((n) => n + 1);
     }
   }, [messages, currentUser.id]);
 
@@ -75,26 +86,39 @@ export default function Chat({ room, messages, typingUsers, currentUser, onSend,
       <header className="chat-header">
         <h2><span className="room-hash">#</span>{room.slug}</h2>
         <p>{room.description}</p>
+        <span className="online-chip"><span className="presence-dot" />{onlineCount} online</span>
       </header>
 
       <div className="message-list" ref={listRef} onScroll={aoRolar}>
         {messages.length === 0 && (
           <p className="empty-state">Nenhuma mensagem por aqui ainda. Manda a primeira! 👋</p>
         )}
-        {messages.map((message) => {
+        {messages.map((message, i) => {
           const mine = message.user_id === currentUser.id;
+          const anterior = messages[i - 1];
+          const agrupada = anterior
+            && anterior.user_id === message.user_id
+            && (new Date(`${message.created_at.replace(' ', 'T')}Z`) - new Date(`${anterior.created_at.replace(' ', 'T')}Z`)) < 5 * 60 * 1000;
           return (
-            <article key={message.id} className={`message ${mine ? 'mine' : ''}`}>
-              <header>
-                <strong>{message.username}</strong>
-                <time>{formatTime(message.created_at)}</time>
-              </header>
+            <article key={message.id} className={`message ${mine ? 'mine' : ''} ${agrupada ? 'grouped' : ''}`}>
+              {!agrupada && (
+                <header>
+                  <strong>{message.username}</strong>
+                  <time>{formatTime(message.created_at)}</time>
+                </header>
+              )}
               <p>{message.content}</p>
             </article>
           );
         })}
         <div ref={bottomRef} />
       </div>
+
+      {novasAbaixo > 0 && (
+        <button type="button" className="new-messages-pill" onClick={irParaOFim}>
+          {novasAbaixo} {novasAbaixo === 1 ? 'mensagem nova' : 'mensagens novas'} ↓
+        </button>
+      )}
 
       <div className="typing-indicator" aria-live="polite">
         {typingLabel && (

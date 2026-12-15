@@ -1,7 +1,7 @@
 // components/Sidebar.jsx - Salas temáticas e usuários online
 import { useState } from 'react';
 
-export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoom, onlineUsers, currentUser, onLogout, tema, onAlternarTema }) {
+export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoom, onlineUsers, naoLidas = {}, currentUser, onLogout, tema, onAlternarTema }) {
   const [criando, setCriando] = useState(false);
   const [nome, setNome] = useState('');
   const [descricao, setDescricao] = useState('');
@@ -41,6 +41,11 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
           >
             <span className="room-hash">#</span>
             <span className="room-name">{room.slug}</span>
+            {naoLidas[room.id] > 0 && (
+              <span className="unread-badge" aria-label={`${naoLidas[room.id]} mensagens novas`}>
+                {naoLidas[room.id] > 9 ? '9+' : naoLidas[room.id]}
+              </span>
+            )}
           </button>
         ))}
         <button
