@@ -12,6 +12,9 @@ router.post('/register', async (req, res) => {
   if (!username || !password) {
     return res.status(400).json({ error: 'Usuário e senha são obrigatórios' });
   }
+  if (!/^[a-zA-Z0-9_.@-]{3,30}$/.test(username.trim())) {
+    return res.status(400).json({ error: 'Usuário deve ter de 3 a 30 caracteres: letras, números, ponto, hífen ou @.' });
+  }
   if (username.trim().length < 3) {
     return res.status(400).json({ error: 'O usuário precisa ter pelo menos 3 caracteres' });
   }
