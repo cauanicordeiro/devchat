@@ -18,7 +18,11 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
       const { data } = await api.post(path, { username: username.trim(), password });
       onAuth(data.token, data.user);
     } catch (err) {
-      setError(err.response?.data?.error || 'Não foi possível conectar ao servidor');
+      if (!err.response) {
+        setError('O servidor está acordando (ele dorme quando fica sem uso). Aguarde uns segundos e tente de novo.');
+      } else {
+        setError(err.response?.data?.error || 'Não foi possível conectar ao servidor');
+      }
     } finally {
       setLoading(false);
     }
