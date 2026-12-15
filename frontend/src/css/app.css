@@ -29,7 +29,7 @@ body {
     radial-gradient(1100px 520px at 10% 0%, rgba(242, 193, 78, 0.04), transparent 60%),
     var(--bg);
   color: var(--text);
-  height: 100vh;
+  height: 100dvh;
 }
 
 button {
@@ -176,7 +176,7 @@ input:focus {
 .layout {
   display: grid;
   grid-template-columns: 280px 1fr;
-  height: 100vh;
+  height: 100dvh;
 }
 
 /* ---------- Sidebar ---------- */
@@ -400,35 +400,53 @@ input:focus {
   .layout {
     grid-template-columns: 1fr;
     grid-template-rows: auto 1fr;
+    height: 100dvh;
   }
 
+  /* Sidebar vira barra superior compacta */
   .sidebar {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     align-items: center;
-    gap: 0.75rem;
-    padding: 0.9rem 1rem;
+    gap: 0.6rem;
+    padding: 0.6rem 0.75rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
   }
+
+  .sidebar .brand { flex-shrink: 0; }
+  .sidebar .brand-sub, .sidebar .online-list, .criado-por { display: none; }
 
   .room-list {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.4rem;
+    flex: 1;
   }
 
-  .room-list h2,
-  .online-list {
-    display: none;
-  }
+  .room-list h2 { display: none; }
+  .room-item { white-space: nowrap; padding: 0.45rem 0.7rem; }
 
   .sidebar-footer {
     border-top: none;
     padding-top: 0;
     margin-left: auto;
+    flex-shrink: 0;
   }
 
-  .message {
-    max-width: 88%;
+  .message { max-width: 88%; }
+
+  /* Evita zoom automático do iOS ao focar */
+  .composer input, .auth-card input { font-size: 16px; }
+
+  .composer {
+    padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
   }
+
+  .auth-card { margin: 1rem; padding: 1.4rem 1.1rem; }
 }
 
 /* Assinatura da criadora */
