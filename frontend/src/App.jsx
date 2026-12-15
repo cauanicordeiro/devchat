@@ -42,6 +42,25 @@ export default function App() {
   }, []);
   const socketRef = useRef(null);
   const activeRoomRef = useRef(null);
+  const cacheRef = useRef(new Map()); // roomId -> mensagens (histórico instantâneo ao voltar)
+
+  function mesclar(roomId, novas) {
+    const atuais = cacheRef.current.get(roomId) || [];
+    const porId = new Map(atuais.map((m) => [m.id, m]));
+    for (const m of novas) {
+      if (m.id > 0) {
+        // confirma a versão otimista equivalente, se houver
+        for (const [id, antiga] of porId) {
+          if (id < 0 && antiga.user_id === m.user_id && antiga.content === m.content) porId.delete(id);
+        }
+      }
+      porId.set(m.id, m);
+    }
+    const lista = [...porId.values()].sort((x, y) => (x.id > 0 && y.id > 0 ? x.id - y.id : 0));
+    cacheRef.current.set(roomId, lista);
+    if (activeRoomRef.current?.id === roomId) setMessages(lista);
+    return lista;
+  }
 
   const handleAuth = useCallback((token, user) => {
     localStorage.setItem('devchat:token', token);
@@ -75,25 +94,18 @@ export default function App() {
           if (ack?.users) setOnlineUsers(ack.users);
         });
         api.get(`/rooms/${sala.id}/messages`)
-          .then(({ data }) => { if (activeRoomRef.current?.id === sala.id) setMessages(data); })
+          .then(({ data }) => mesclar(sala.id, data))
           .catch(() => {});
       }
     });
     socket.on('disconnect', () => setConnected(false));
 
     socket.on('message:new', (message) => {
-      if (message.room_id !== activeRoomRef.current?.id) return;
-      setMessages((prev) => {
-        if (prev.some((m) => m.id === message.id)) return prev;
-        // Troca a versão otimista (id temporário negativo) pela confirmada
-        const idx = prev.findIndex((m) => m.id < 0 && m.user_id === message.user_id && m.content === message.content);
-        if (idx >= 0) {
-          const copia = [...prev];
-          copia[idx] = message;
-          return copia;
-        }
-        return [...prev, message];
-      });
+      mesclar(message.room_id, [message]);
+    });
+
+    socket.on('room:new', (room) => {
+      setRooms((prev) => (prev.some((r) => r.id === room.id) ? prev : [...prev, room]));
     });
 
     socket.on('presence:update', ({ roomId, users }) => {
@@ -122,7 +134,8 @@ export default function App() {
   const selectRoom = useCallback(async (room) => {
     activeRoomRef.current = room;
     setActiveRoom(room);
-    setMessages([]);
+    // Mostra o que já temos na hora; o histórico fresco mescla por cima
+    setMessages(cacheRef.current.get(room.id) || []);
     setOnlineUsers([]);
     setTypingUsers([]);
 
@@ -135,11 +148,24 @@ export default function App() {
 
     try {
       const { data } = await api.get(`/rooms/${room.id}/messages`);
-      if (activeRoomRef.current?.id === room.id) setMessages(data);
+      mesclar(room.id, data);
     } catch {
-      // histórico indisponível: a sala continua utilizável em tempo real
+      // uma segunda tentativa rápida antes de desistir do histórico
+      try {
+        const { data } = await api.get(`/rooms/${room.id}/messages`);
+        mesclar(room.id, data);
+      } catch {
+        // histórico indisponível: a sala continua utilizável em tempo real
+      }
     }
   }, []);
+
+  const createRoom = useCallback(async (name, description) => {
+    const { data } = await api.post('/rooms', { name, description });
+    setRooms((prev) => (prev.some((r) => r.id === data.id) ? prev : [...prev, data]));
+    selectRoom(data);
+    return data;
+  }, [selectRoom]);
 
   const sendMessage = useCallback((content) => {
     // Otimista: a mensagem aparece na hora e é confirmada quando o servidor ecoa
@@ -151,10 +177,12 @@ export default function App() {
       content,
       created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
     };
-    setMessages((prev) => [...prev, temp]);
+    mesclar(temp.room_id, [temp]);
     socketRef.current?.emit('message:send', { content }, (ack) => {
       if (ack?.error) {
-        setMessages((prev) => prev.filter((m) => m.id !== temp.id));
+        const lista = (cacheRef.current.get(temp.room_id) || []).filter((m) => m.id !== temp.id);
+        cacheRef.current.set(temp.room_id, lista);
+        if (activeRoomRef.current?.id === temp.room_id) setMessages(lista);
       }
     });
   }, [session]);
@@ -173,6 +201,7 @@ export default function App() {
         rooms={rooms}
         activeRoomId={activeRoom?.id}
         onSelectRoom={selectRoom}
+        onCreateRoom={createRoom}
         onlineUsers={onlineUsers}
         currentUser={session.user}
         onLogout={handleLogout}
