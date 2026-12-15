@@ -9,8 +9,13 @@ Chat em tempo real para desenvolvedores, com salas temáticas, presença online 
 - Mensagens em tempo real via Socket.io, com histórico persistido (últimas 50 mensagens ao entrar na sala)
 - Presença online por sala, atualizada em tempo real ao entrar, sair ou desconectar (inclusive com várias abas abertas)
 - Indicador "digitando..." em tempo real
+- Responder mensagens com citação (estilo WhatsApp), com salto para a mensagem original
+- Reações com emoji nas mensagens e seletor de emojis no composer
+- Figurinhas de um pacote fechado (sem upload de imagem, validado no servidor)
+- Mensagens de voz de até 60 segundos (upload autenticado, com limite de tamanho e rate limit)
+- Salas criadas pela comunidade, badges de não lidas e PWA instalável
 - Autenticação no handshake do Socket.io — conexões sem token válido são recusadas
-- Layout responsivo com tema escuro, feito com CSS próprio (sem framework de UI)
+- Layout responsivo com temas claro/escuro (dia/noite), feito com CSS próprio (sem framework de UI)
 
 ## Tecnologias
 
@@ -108,6 +113,8 @@ Os testes sobem o servidor real e cobrem: cadastro/login, listagem de salas, doi
 | POST   | `/auth/login`           | Autentica e retorna token JWT               | Não          |
 | GET    | `/rooms`                | Lista as salas temáticas                    | Sim (Bearer) |
 | GET    | `/rooms/:id/messages`   | Últimas 50 mensagens da sala                | Sim (Bearer) |
+| POST   | `/audio`                | Upload de mensagem de voz (áudio bruto)     | Sim (Bearer) |
+| GET    | `/audio/:arquivo`       | Entrega o áudio enviado                     | Sim (Bearer) |
 
 ## Eventos do Socket.io
 
@@ -117,7 +124,8 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 | --------------------------- | ------------------ | ------------------------------------------ |
 | `room:join`                 | `{ roomId }`       | Entra na sala (responde com ack + presença)|
 | `room:leave`                | —                  | Sai da sala atual                          |
-| `message:send`              | `{ content }`      | Envia mensagem para a sala atual           |
+| `message:send`              | `{ content, tipo?, stickerId?, audioUrl?, audioDuracao?, replyToId? }` | Envia mensagem (texto, figurinha ou áudio, com citação opcional) |
+| `reaction:toggle`           | `{ messageId, emoji }` | Adiciona/remove reação em uma mensagem |
 | `typing:start`              | —                  | Avisa que começou a digitar                |
 | `typing:stop`               | —                  | Avisa que parou de digitar                 |
 
@@ -126,6 +134,7 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 | `message:new`               | mensagem completa              | Nova mensagem na sala            |
 | `presence:update`           | `{ roomId, users }`            | Lista de usuários online da sala |
 | `typing:update`             | `{ roomId, user, typing }`     | Alguém começou/parou de digitar  |
+| `reaction:update`           | `{ messageId, reactions }`     | Reações atualizadas de uma mensagem |
 
 ## Variáveis de ambiente
 
