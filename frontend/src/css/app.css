@@ -125,10 +125,9 @@ input:focus {
   min-height: 100dvh;
   overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: 1fr auto 1fr;
-  justify-items: center;
-  gap: 1rem;
+  place-items: center;
+  align-content: center;
+  gap: 0.8rem;
   padding: 1.5rem;
   background:
     radial-gradient(600px 400px at 20% 10%, rgba(124, 108, 255, 0.18), transparent 60%),
@@ -136,8 +135,46 @@ input:focus {
 }
 
 .auth-topbar {
-  justify-self: end;
+  width: 100%;
+  max-width: 380px;
+  display: flex;
+  justify-content: flex-end;
 }
+
+.campo-senha {
+  position: relative;
+  display: block;
+}
+
+.campo-senha input {
+  width: 100%;
+  padding-right: 2.8rem;
+}
+
+.campo-senha input::-ms-reveal,
+.campo-senha input::-ms-clear {
+  display: none;
+}
+
+.btn-olho {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.btn-olho:hover { color: var(--text); }
+.btn-olho:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .auth-card {
   width: 100%;
@@ -162,48 +199,12 @@ input:focus {
   font-size: 0.95rem;
 }
 
-.auth-card label,
-.auth-field {
+.auth-card label {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   font-size: 0.9rem;
   color: var(--text-muted);
-}
-
-.password-field {
-  position: relative;
-}
-
-.password-field input {
-  width: 100%;
-  padding-right: 3rem;
-}
-
-/* O Edge tem um olho próprio; esconde para não aparecerem dois */
-.password-field input::-ms-reveal {
-  display: none;
-}
-
-.password-toggle {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  width: 2.9rem;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-muted);
-  border-radius: var(--radius);
-  transition: color 0.15s ease;
-}
-
-.password-toggle:hover { color: var(--text); }
-.password-toggle:focus-visible {
-  color: var(--text);
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .auth-error {
@@ -448,21 +449,244 @@ input:focus {
   font-family: inherit;
 }
 
-/* Contador de caracteres: discreto, alinhado ao pé do campo, largura fixa para o botão não pular */
-.char-count {
-  align-self: flex-end;
-  padding-bottom: 0.75rem;
-  min-width: 3.9rem;
-  text-align: right;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+.composer-campo {
+  position: relative;
+  flex: 1;
+  display: flex;
 }
 
-.char-count-alerta {
+.composer-campo textarea { width: 100%; padding-right: 4.2rem; }
+
+.char-count {
+  position: absolute;
+  right: 0.6rem;
+  bottom: 0.45rem;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.char-count-alerta { color: var(--danger); font-weight: 700; }
+
+.composer-btn {
+  align-self: flex-end;
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  font-size: 1.1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.composer-btn:hover { border-color: var(--accent); }
+.composer-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Citação (responder mensagem) */
+.citacao {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  width: 100%;
+  text-align: left;
+  border: none;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: 6px;
+  padding: 0.35rem 0.55rem;
+  margin-bottom: 0.35rem;
+  cursor: pointer;
+  color: var(--text);
+  font-size: 0.82rem;
+}
+
+.citacao span {
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.respondendo-barra {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  padding: 0.5rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--accent-soft);
+  font-size: 0.85rem;
+}
+
+.respondendo-barra button {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0.3rem 0.5rem;
+}
+
+.message.destacada {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* Ações da mensagem (responder + reagir) */
+.msg-acoes {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  flex-wrap: wrap;
+  margin-top: 0.4rem;
+  padding: 0.3rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  width: fit-content;
+}
+
+.msg-acoes button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  font-size: 1rem;
+  padding: 0.3rem 0.45rem;
+  border-radius: 999px;
+  color: var(--text);
+}
+
+.msg-acoes button:first-child { font-size: 0.82rem; font-weight: 600; }
+.msg-acoes button:hover { background: var(--accent-soft); }
+.msg-acoes-sep { width: 1px; height: 1.1rem; background: var(--border); margin: 0 0.2rem; }
+
+.reacoes {
+  display: flex;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+
+.reacao {
+  border: 1px solid var(--border);
+  background: var(--bg-panel);
+  border-radius: 999px;
+  padding: 0.12rem 0.5rem;
+  font-size: 0.8rem;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.reacao.minha { border-color: var(--accent); background: var(--accent-soft); font-weight: 700; }
+
+/* Figurinhas e painéis */
+.figurinha {
+  display: inline-block;
+  font-size: 4rem;
+  line-height: 1.1;
+  animation: msg-in 0.2s ease;
+}
+
+.painel-emojis,
+.painel-figurinhas {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.7rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.painel-emojis { grid-template-columns: repeat(auto-fill, minmax(2.4rem, 1fr)); }
+.painel-figurinhas { grid-template-columns: repeat(auto-fill, minmax(4.2rem, 1fr)); }
+
+.painel-emojis button,
+.painel-figurinhas button {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 0.35rem;
+  color: var(--text);
+}
+
+.painel-emojis button { font-size: 1.3rem; }
+.painel-figurinhas button { display: flex; flex-direction: column; align-items: center; gap: 0.15rem; }
+.painel-figurinhas button span { font-size: 2rem; }
+.painel-figurinhas button small { font-size: 0.65rem; color: var(--text-muted); }
+.painel-emojis button:hover,
+.painel-figurinhas button:hover { background: var(--accent-soft); }
+
+/* Áudio */
+.audio-player {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--accent-soft);
+  border-radius: 999px;
+  padding: 0.35rem 0.8rem 0.35rem 0.4rem;
+}
+
+.audio-btn {
+  width: 2rem;
+  height: 2rem;
+  border: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #1a1a1c;
+  cursor: pointer;
+  font-size: 0.8rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.audio-barra { display: inline-flex; gap: 2px; align-items: center; }
+.audio-barra i { width: 3px; border-radius: 2px; background: var(--text-muted); }
+.audio-barra i:nth-child(1) { height: 8px; }
+.audio-barra i:nth-child(2) { height: 14px; }
+.audio-barra i:nth-child(3) { height: 10px; }
+.audio-barra i:nth-child(4) { height: 16px; }
+.audio-barra i:nth-child(5) { height: 9px; }
+.audio-barra i:nth-child(6) { height: 13px; }
+.audio-barra i:nth-child(7) { height: 7px; }
+
+.audio-duracao { font-size: 0.8rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+.gravando-barra {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.9rem 1.5rem;
+  border-top: 1px solid var(--border);
+  background: var(--bg-panel);
+  font-size: 0.9rem;
+  flex-wrap: wrap;
+}
+
+.gravando-ponto {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--danger);
+  animation: typing-bounce 1s infinite ease-in-out;
+}
+
+.audio-erro {
+  padding: 0.4rem 1.5rem;
   color: var(--danger);
-  font-weight: 600;
+  font-size: 0.85rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .figurinha, .gravando-ponto { animation: none; }
 }
 
 .room-new { border-style: dashed; color: var(--text-muted); }
@@ -628,7 +852,7 @@ input:focus {
 
   .composer textarea { resize: none; line-height: 1.35; max-height: 120px; }
 
-  .auth-card { padding: 1.4rem 1.1rem; }
+  .auth-card { margin: 1rem; padding: 1.4rem 1.1rem; }
 }
 
 /* Assinatura da criadora */
