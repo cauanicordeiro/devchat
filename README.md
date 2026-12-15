@@ -1,6 +1,7 @@
 # DevChat
 
 Chat em tempo real para desenvolvedores, com salas temáticas, presença online ao vivo e histórico de mensagens. Projeto full stack construído com React, Node.js, Express, Socket.io e SQLite.
+**Deploy:** [devchat-eight.vercel.app](https://devchat-eight.vercel.app) | API: [devchat.alwaysdata.net](https://devchat.alwaysdata.net)
 
 ## Funcionalidades
 
