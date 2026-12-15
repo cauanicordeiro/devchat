@@ -29,7 +29,7 @@ export default function Auth({ onAuth }) {
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="brand">
           <span className="brand-mark">{'</>'}</span>
-          <h1>DevChat</h1>
+          <h1>DevChat<span style={{ color: 'var(--accent)' }}>_</span></h1>
         </div>
         <p className="auth-subtitle">Chat em tempo real para quem vive de código.</p>
 

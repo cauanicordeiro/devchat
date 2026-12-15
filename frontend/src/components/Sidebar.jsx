@@ -4,7 +4,7 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers
     <aside className="sidebar">
       <div className="brand">
         <span className="brand-mark">{'</>'}</span>
-        <h1>DevChat</h1>
+        <h1>DevChat<span style={{ color: 'var(--accent)' }}>_</span></h1>
       </div>
 
       <nav className="room-list" aria-label="Salas">
