@@ -66,13 +66,34 @@ export default function App() {
     const socket = connectSocket(session.token);
     socketRef.current = socket;
 
-    socket.on('connect', () => setConnected(true));
+    socket.on('connect', () => {
+      setConnected(true);
+      // Reconexão: o servidor esquece a sala na queda — reentrar e recarregar o histórico
+      const sala = activeRoomRef.current;
+      if (sala) {
+        socket.emit('room:join', { roomId: sala.id }, (ack) => {
+          if (ack?.users) setOnlineUsers(ack.users);
+        });
+        api.get(`/rooms/${sala.id}/messages`)
+          .then(({ data }) => { if (activeRoomRef.current?.id === sala.id) setMessages(data); })
+          .catch(() => {});
+      }
+    });
     socket.on('disconnect', () => setConnected(false));
 
     socket.on('message:new', (message) => {
-      if (message.room_id === activeRoomRef.current?.id) {
-        setMessages((prev) => [...prev, message]);
-      }
+      if (message.room_id !== activeRoomRef.current?.id) return;
+      setMessages((prev) => {
+        if (prev.some((m) => m.id === message.id)) return prev;
+        // Troca a versão otimista (id temporário negativo) pela confirmada
+        const idx = prev.findIndex((m) => m.id < 0 && m.user_id === message.user_id && m.content === message.content);
+        if (idx >= 0) {
+          const copia = [...prev];
+          copia[idx] = message;
+          return copia;
+        }
+        return [...prev, message];
+      });
     });
 
     socket.on('presence:update', ({ roomId, users }) => {
@@ -121,8 +142,22 @@ export default function App() {
   }, []);
 
   const sendMessage = useCallback((content) => {
-    socketRef.current?.emit('message:send', { content });
-  }, []);
+    // Otimista: a mensagem aparece na hora e é confirmada quando o servidor ecoa
+    const temp = {
+      id: -Date.now(),
+      room_id: activeRoomRef.current?.id,
+      user_id: session.user.id,
+      username: session.user.username,
+      content,
+      created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
+    };
+    setMessages((prev) => [...prev, temp]);
+    socketRef.current?.emit('message:send', { content }, (ack) => {
+      if (ack?.error) {
+        setMessages((prev) => prev.filter((m) => m.id !== temp.id));
+      }
+    });
+  }, [session]);
 
   const handleTypingChange = useCallback((typing) => {
     socketRef.current?.emit(typing ? 'typing:start' : 'typing:stop');
