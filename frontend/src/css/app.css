@@ -443,3 +443,42 @@ input:focus {
   color: var(--accent);
   font-weight: 700;
 }
+
+/* Tema claro — dia */
+:root[data-theme='light'] {
+  --bg: #f6f3ea;
+  --bg-sidebar: #efe9da;
+  --bg-panel: #ffffff;
+  --bg-input: #ffffff;
+  --border: #ddd5c0;
+  --text: #2b2f26;
+  --text-muted: #6b7260;
+  --accent: #b8860b;
+  --accent-hover: #9c7209;
+  --accent-soft: rgba(184, 134, 11, 0.12);
+  --success: #4a7c59;
+  --danger: #c0503f;
+}
+:root[data-theme='light'] body {
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(242, 193, 78, 0.10), transparent 60%),
+    radial-gradient(1100px 520px at 10% 0%, rgba(157, 187, 134, 0.12), transparent 60%),
+    var(--bg);
+}
+:root[data-theme='light'] .btn-primary { color: #ffffff; }
+:root[data-theme='light'] .brand-mark { color: #ffffff; }
+
+/* Botão de tema */
+.tema-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.45rem 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-panel);
+  color: var(--text);
+  font-size: 0.85rem;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tema-toggle:hover { border-color: var(--accent); }

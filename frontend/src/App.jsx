@@ -12,6 +12,19 @@ function loadSession() {
   return token && user ? { token, user: JSON.parse(user) } : null;
 }
 
+
+function temaInicial() {
+  const salvo = localStorage.getItem('devchat:tema');
+  if (salvo === 'light' || salvo === 'dark') return salvo;
+  const hora = new Date().getHours();
+  return hora >= 6 && hora < 18 ? 'light' : 'dark';
+}
+
+function aplicarTema(tema) {
+  document.documentElement.setAttribute('data-theme', tema);
+  localStorage.setItem('devchat:tema', tema);
+}
+
 export default function App() {
   const [session, setSession] = useState(loadSession);
   const [rooms, setRooms] = useState([]);
@@ -20,6 +33,13 @@ export default function App() {
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [typingUsers, setTypingUsers] = useState([]);
   const [connected, setConnected] = useState(false);
+  const [tema, setTema] = useState(temaInicial);
+
+  useEffect(() => { aplicarTema(tema); }, [tema]);
+
+  const alternarTema = useCallback(() => {
+    setTema((atual) => (atual === 'dark' ? 'light' : 'dark'));
+  }, []);
   const socketRef = useRef(null);
   const activeRoomRef = useRef(null);
 
@@ -109,12 +129,12 @@ export default function App() {
   }, []);
 
   if (!session) {
-    return <Auth onAuth={handleAuth} />;
+    return <Auth onAuth={handleAuth} tema={tema} onAlternarTema={alternarTema} />;
   }
 
   return (
     <div className="layout">
-      <Sidebar
+      <Sidebar tema={tema} onAlternarTema={alternarTema}
         rooms={rooms}
         activeRoomId={activeRoom?.id}
         onSelectRoom={selectRoom}

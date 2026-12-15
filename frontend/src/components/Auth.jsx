@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import api from '../services/api';
 
-export default function Auth({ onAuth }) {
+export default function Auth({ onAuth, tema, onAlternarTema }) {
   const [mode, setMode] = useState('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -74,6 +74,11 @@ export default function Auth({ onAuth }) {
         </button>
               </form>
         <p className="criado-por" style={{ textAlign: 'center' }}>criado por <strong>caucode_</strong> 💛</p>
+        <div style={{ textAlign: 'center', marginTop: '0.6rem' }}>
+          <button type="button" className="tema-toggle" onClick={onAlternarTema} aria-label="Alternar tema claro e escuro">
+            {tema === 'dark' ? '☀️ Tema claro' : '🌙 Tema escuro'}
+          </button>
+        </div>
     </div>
   );
 }

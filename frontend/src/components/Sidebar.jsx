@@ -1,5 +1,5 @@
 // components/Sidebar.jsx - Salas temáticas e usuários online
-export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers, currentUser, onLogout }) {
+export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers, currentUser, onLogout, tema, onAlternarTema }) {
   return (
     <aside className="sidebar">
       <div className="brand">
@@ -37,7 +37,10 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers
         <span className="current-user">@{currentUser.username}</span>
         <button className="btn-ghost" onClick={onLogout}>Sair</button>
       </footer>
-          <p className="criado-por">criado por <strong>caucode_</strong> 💛</p>
+          <button type="button" className="tema-toggle" onClick={onAlternarTema} aria-label="Alternar tema claro e escuro" style={{ margin: '0.4rem' }}>
+        {tema === 'dark' ? '☀️ Tema claro' : '🌙 Tema escuro'}
+      </button>
+      <p className="criado-por">criado por <strong>caucode_</strong> 💛</p>
     </aside>
   );
 }
