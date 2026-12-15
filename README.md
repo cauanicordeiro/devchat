@@ -1,7 +1,6 @@
 # DevChat
 
 Chat em tempo real para desenvolvedores, com salas temáticas, presença online ao vivo e histórico de mensagens. Projeto full stack construído com React, Node.js, Express, Socket.io e SQLite.
-**Deploy:** [devchat-eight.vercel.app](https://devchat-eight.vercel.app) | API: [devchat.alwaysdata.net](https://devchat.alwaysdata.net)
 
 ## Funcionalidades
 
@@ -138,6 +137,14 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 
 O backend inclui um `Dockerfile` (Node 20 Alpine, porta 7860) pronto para serviços de container como o Hugging Face Spaces. Em ambientes onde só `/tmp` é gravável, o banco SQLite é criado automaticamente nesse caminho.
 
+## Contribua 💛
+
+O DevChat é **open source** e feito para a comunidade dev aprender junto. Quer fazer seu primeiro PR (ou o centésimo)?
+
+- Leia o [guia de contribuição](CONTRIBUTING.md) — leva 2 minutos para rodar local.
+- Pegue uma issue marcada como [`good first issue`](https://github.com/cauanicordeiro/devchat/labels/good%20first%20issue).
+- Comente na issue, abra seu PR e apareça nos créditos.
+
 ## Sobre o projeto
 
-Projeto de portfólio desenvolvido por [Cauani Cordeiro](https://github.com/cauanicordeiro), desenvolvedora Full Stack, para demonstrar comunicação em tempo real com Socket.io: salas, presença e sincronização de estado entre clientes. Sugestões e melhorias são bem-vindas.
+Projeto open source criado por [Cauani Cordeiro](https://github.com/cauanicordeiro) (caucode_), desenvolvedora Full Stack, para demonstrar comunicação em tempo real com Socket.io: salas, presença e sincronização de estado entre clientes — e para a comunidade dev brasileira construir junto.
