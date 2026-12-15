@@ -1,17 +1,17 @@
 /* DevChat — identidade caucode_: verde musgo + amarelo, aurora sutil */
 :root {
   /* Paleta confortável: neutros profundos com respiro, musgo como tint, amarelo só como acento */
-  --bg: #171b15;
-  --bg-sidebar: #1d221b;
-  --bg-panel: #242a21;
-  --bg-input: #20261e;
-  --border: #333b2f;
-  --text: #ece7d9;
-  --text-muted: #a9b39e;
+  --bg: #1a1a1c;
+  --bg-sidebar: #202022;
+  --bg-panel: #262628;
+  --bg-input: #232325;
+  --border: #38383b;
+  --text: #f2efe9;
+  --text-muted: #a8a49b;
   --accent: #f2c14e;
   --accent-hover: #f6cf72;
   --accent-soft: rgba(242, 193, 78, 0.12);
-  --success: #9dbb86;
+  --success: #7fb069;
   --danger: #e88f7d;
   --radius: 14px;
 }
@@ -26,7 +26,7 @@ body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
   background:
     radial-gradient(900px 420px at 85% -10%, rgba(242, 193, 78, 0.05), transparent 60%),
-    radial-gradient(1100px 520px at 10% 0%, rgba(157, 187, 134, 0.06), transparent 60%),
+    radial-gradient(1100px 520px at 10% 0%, rgba(242, 193, 78, 0.04), transparent 60%),
     var(--bg);
   color: var(--text);
   height: 100vh;
@@ -446,23 +446,23 @@ input:focus {
 
 /* Tema claro — dia */
 :root[data-theme='light'] {
-  --bg: #f6f3ea;
-  --bg-sidebar: #efe9da;
+  --bg: #faf7f0;
+  --bg-sidebar: #f3eee2;
   --bg-panel: #ffffff;
   --bg-input: #ffffff;
-  --border: #ddd5c0;
-  --text: #2b2f26;
-  --text-muted: #6b7260;
+  --border: #e4ddcd;
+  --text: #2a2823;
+  --text-muted: #7a7568;
   --accent: #b8860b;
   --accent-hover: #9c7209;
   --accent-soft: rgba(184, 134, 11, 0.12);
-  --success: #4a7c59;
+  --success: #5b8c5a;
   --danger: #c0503f;
 }
 :root[data-theme='light'] body {
   background:
     radial-gradient(900px 420px at 85% -10%, rgba(242, 193, 78, 0.10), transparent 60%),
-    radial-gradient(1100px 520px at 10% 0%, rgba(157, 187, 134, 0.12), transparent 60%),
+    radial-gradient(1100px 520px at 10% 0%, rgba(242, 193, 78, 0.08), transparent 60%),
     var(--bg);
 }
 :root[data-theme='light'] .btn-primary { color: #ffffff; }
