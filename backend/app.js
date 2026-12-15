@@ -18,9 +18,20 @@ function createApp() {
 
   // Blindagem: freio contra força bruta e cadastro em massa
   const rateLimit = require('express-rate-limit');
+
+  // Atrás do proxy da hospedagem, req.ip pode ser o IP do proxy para todo mundo.
+  // A chave usa o primeiro IP do X-Forwarded-For (o cliente real), para o freio
+  // ser por pessoa — não um balde único que bloqueia a comunidade inteira.
+  const ipDoCliente = (req) => {
+    const xff = req.headers['x-forwarded-for'];
+    if (typeof xff === 'string' && xff.length > 0) return xff.split(',')[0].trim();
+    return req.ip;
+  };
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
+    // Por IP + usuário: quem erra a própria senha não trava o login dos outros
+    keyGenerator: (req) => `${ipDoCliente(req)}:${String(req.body?.username || '').toLowerCase()}`, 
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.' },
@@ -28,6 +39,7 @@ function createApp() {
   const registerLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: 10,
+    keyGenerator: ipDoCliente,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Muitos cadastros deste endereço. Tente mais tarde.' },
@@ -39,6 +51,7 @@ function createApp() {
   const roomLimiter = rateLimit({
     windowMs: 60 * 60 * 1000,
     max: 5,
+    keyGenerator: ipDoCliente,
     standardHeaders: true,
     legacyHeaders: false,
     message: { error: 'Muitas salas criadas. Aguarde um pouco para criar outra.' },
