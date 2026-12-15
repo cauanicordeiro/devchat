@@ -38,7 +38,7 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onlineUsers
         <button className="btn-ghost" onClick={onLogout}>Sair</button>
       </footer>
           <button type="button" className="tema-toggle" onClick={onAlternarTema} aria-label="Alternar tema claro e escuro" style={{ margin: '0.4rem' }}>
-        {tema === 'dark' ? '☀️ Tema claro' : '🌙 Tema escuro'}
+        {tema === 'dark' ? '☀️' : '🌙'}<span className="tema-texto"> {tema === 'dark' ? 'Tema claro' : 'Tema escuro'}</span>
       </button>
       <p className="criado-por">criado por <strong>caucode_</strong> 💛</p>
     </aside>
