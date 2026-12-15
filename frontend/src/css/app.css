@@ -442,7 +442,11 @@ input:focus {
     flex-shrink: 0;
   }
 
-  .message { max-width: 88%; }
+  .message { max-width: 88%; padding: 0.5rem 0.75rem; }
+  .chat-header { padding: 0.6rem 1rem; }
+  .chat-header p { display: none; }
+  .message-list { padding: 0.9rem 0.8rem; gap: 0.6rem; }
+  .composer { padding: 0.6rem 0.7rem; gap: 0.5rem; }
 
   /* Evita zoom automático do iOS ao focar */
   .composer input, .auth-card input { font-size: 16px; }
