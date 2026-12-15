@@ -97,8 +97,21 @@ function setupSocket(httpServer, corsOrigin) {
     // room:leave -> sai da sala atual
     socket.on('room:leave', () => leaveCurrentRoom());
 
+    // Blindagem anti-flood: janela deslizante por conexão
+    const enviosRecentes = [];
+    let violacoesFlood = 0;
+
     // message:send { content } -> persiste e distribui para a sala
     socket.on('message:send', async ({ content } = {}, ack) => {
+      const agora = Date.now();
+      while (enviosRecentes.length && agora - enviosRecentes[0] > 5000) enviosRecentes.shift();
+      if (enviosRecentes.length >= 5) {
+        violacoesFlood += 1;
+        if (ack) ack({ error: 'Calma aí: muitas mensagens em pouco tempo. Aguarde alguns segundos.' });
+        if (violacoesFlood >= 3) socket.disconnect(true);
+        return;
+      }
+      enviosRecentes.push(agora);
       if (currentRoomId === null) {
         if (ack) ack({ error: 'Entre em uma sala antes de enviar mensagens' });
         return;
