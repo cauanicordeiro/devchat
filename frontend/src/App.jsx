@@ -102,7 +102,7 @@ export default function App() {
           // Reenvia o que ficou pendente durante a queda (ex.: restart do servidor)
           const pendentes = pendentesRef.current.splice(0);
           for (const p of pendentes) {
-            socket.emit('message:send', { content: p.content }, (resposta) => {
+            socket.emit('message:send', p.payload, (resposta) => {
               if (resposta?.error) {
                 const lista = (cacheRef.current.get(p.roomId) || []).filter((m) => m.id !== p.tempId);
                 cacheRef.current.set(p.roomId, lista);
@@ -123,6 +123,15 @@ export default function App() {
       if (message.room_id !== activeRoomRef.current?.id && message.user_id !== session.user.id) {
         setNaoLidas((prev) => ({ ...prev, [message.room_id]: (prev[message.room_id] || 0) + 1 }));
       }
+    });
+
+    socket.on('reaction:update', ({ messageId, reactions }) => {
+      const sala = activeRoomRef.current;
+      if (!sala) return;
+      const lista = (cacheRef.current.get(sala.id) || []).map((m) =>
+        m.id === messageId ? { ...m, reactions } : m);
+      cacheRef.current.set(sala.id, lista);
+      setMessages(lista);
     });
 
     socket.on('room:new', (room) => {
@@ -199,40 +208,83 @@ export default function App() {
     return data;
   }, [selectRoom]);
 
-  const sendMessage = useCallback((content) => {
+  // payload: { content?, tipo?, stickerId?, audioUrl?, audioDuracao?, replyTo? }
+  // replyTo é a mensagem citada (objeto) para a prévia otimista; o servidor recebe o id.
+  const sendMessage = useCallback((payload) => {
+    const roomId = activeRoomRef.current?.id;
+    const envio = {
+      content: payload.content || '',
+      tipo: payload.tipo || 'texto',
+      stickerId: payload.stickerId || undefined,
+      audioUrl: payload.audioUrl || undefined,
+      audioDuracao: payload.audioDuracao || undefined,
+      replyToId: payload.replyTo?.id > 0 ? payload.replyTo.id : undefined,
+    };
     // Otimista: a mensagem aparece na hora e é confirmada quando o servidor ecoa
     const temp = {
       id: -Date.now(),
-      room_id: activeRoomRef.current?.id,
+      room_id: roomId,
       user_id: session.user.id,
       username: session.user.username,
-      content,
+      content: envio.content,
+      tipo: envio.tipo,
+      sticker_id: envio.stickerId || null,
+      audio_url: envio.audioUrl || null,
+      audio_duracao: envio.audioDuracao || null,
+      reply_to: payload.replyTo
+        ? {
+            id: payload.replyTo.id,
+            username: payload.replyTo.username,
+            trecho: payload.replyTo.tipo === 'figurinha'
+              ? 'Figurinha'
+              : payload.replyTo.tipo === 'audio'
+                ? 'Mensagem de voz'
+                : String(payload.replyTo.content || '').slice(0, 80),
+          }
+        : null,
+      reactions: [],
       created_at: new Date().toISOString().slice(0, 19).replace('T', ' '),
     };
-    mesclar(temp.room_id, [temp]);
+    mesclar(roomId, [temp]);
     const socket = socketRef.current;
     if (!socket || !socket.connected) {
       // Sem conexão agora: guarda para enviar assim que reconectar e reentrar na sala
-      pendentesRef.current.push({ content, roomId: temp.room_id, tempId: temp.id });
+      pendentesRef.current.push({ payload: envio, roomId, tempId: temp.id });
       return;
     }
-    socket.emit('message:send', { content }, (ack) => {
+    socket.emit('message:send', envio, (ack) => {
       if (ack?.error) {
         if (ack.error.includes('Entre em uma sala')) {
           // Servidor reiniciou e esqueceu a sala: reentra e reenvia uma vez
-          pendentesRef.current.push({ content, roomId: temp.room_id, tempId: temp.id });
-          socket.emit('room:join', { roomId: temp.room_id }, () => {
+          pendentesRef.current.push({ payload: envio, roomId, tempId: temp.id });
+          socket.emit('room:join', { roomId }, () => {
             const pendentes = pendentesRef.current.splice(0);
-            for (const p of pendentes) socket.emit('message:send', { content: p.content });
+            for (const p of pendentes) socket.emit('message:send', p.payload);
           });
           return;
         }
-        const lista = (cacheRef.current.get(temp.room_id) || []).filter((m) => m.id !== temp.id);
-        cacheRef.current.set(temp.room_id, lista);
-        if (activeRoomRef.current?.id === temp.room_id) setMessages(lista);
+        const lista = (cacheRef.current.get(roomId) || []).filter((m) => m.id !== temp.id);
+        cacheRef.current.set(roomId, lista);
+        if (activeRoomRef.current?.id === roomId) setMessages(lista);
+      } else if (ack?.message) {
+        // Troca a versão otimista pela confirmada (o eco message:new dedupa por id)
+        const semTemp = (cacheRef.current.get(roomId) || []).filter((m) => m.id !== temp.id);
+        cacheRef.current.set(roomId, semTemp);
+        mesclar(roomId, [ack.message]);
       }
     });
   }, [session]);
+
+  const reactToMessage = useCallback((messageId, emoji) => {
+    socketRef.current?.emit('reaction:toggle', { messageId, emoji });
+  }, []);
+
+  const uploadAudio = useCallback(async (blob) => {
+    const { data } = await api.post('/audio', blob, {
+      headers: { 'Content-Type': blob.type || 'audio/webm' },
+    });
+    return data.url;
+  }, []);
 
   const handleTypingChange = useCallback((typing) => {
     socketRef.current?.emit(typing ? 'typing:start' : 'typing:stop');
@@ -262,6 +314,8 @@ export default function App() {
           onlineCount={onlineUsers.length}
           currentUser={session.user}
           onSend={sendMessage}
+          onReact={reactToMessage}
+          onUploadAudio={uploadAudio}
           onTypingChange={handleTypingChange}
         />
       ) : (
