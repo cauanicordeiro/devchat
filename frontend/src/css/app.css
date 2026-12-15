@@ -623,3 +623,11 @@ input:focus {
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .tema-toggle:hover { border-color: var(--accent); }
+
+
+/* PWA instalado: respeita a barra de status/notch do iPhone */
+.sidebar { padding-top: calc(1rem + env(safe-area-inset-top)); }
+.auth-screen { padding-top: calc(1rem + env(safe-area-inset-top)); }
+@media (max-width: 720px) {
+  .sidebar { padding-top: calc(0.5rem + env(safe-area-inset-top)); }
+}
