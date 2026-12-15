@@ -1,6 +1,10 @@
 // components/Chat.jsx - Área de mensagens, indicador de digitação e composer
 import { useEffect, useRef, useState } from 'react';
 
+// Espelha MAX_MESSAGE_LENGTH de backend/socket.js: o contador precisa mostrar o limite que o servidor aplica.
+const LIMITE_MENSAGEM = 1000;
+const CONTADOR_ALERTA_A_PARTIR_DE = 900;
+
 function formatTime(iso) {
   const date = new Date(`${iso.replace(' ', 'T')}Z`);
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
@@ -136,10 +140,15 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
           onChange={handleChange}
           onKeyDown={aoTeclar}
           placeholder={`Mensagem em #${room.slug}`}
-          maxLength={1000}
+          maxLength={LIMITE_MENSAGEM}
           rows={1}
           aria-label="Mensagem"
         />
+        {draft && (
+          <span className={`char-count ${draft.length > CONTADOR_ALERTA_A_PARTIR_DE ? 'char-count-alerta' : ''}`}>
+            {draft.length}/{LIMITE_MENSAGEM}
+          </span>
+        )}
         <button className="btn-primary" type="submit" disabled={!draft.trim()}>
           Enviar
         </button>

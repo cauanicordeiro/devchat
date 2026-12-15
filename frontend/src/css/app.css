@@ -448,6 +448,23 @@ input:focus {
   font-family: inherit;
 }
 
+/* Contador de caracteres: discreto, alinhado ao pé do campo, largura fixa para o botão não pular */
+.char-count {
+  align-self: flex-end;
+  padding-bottom: 0.75rem;
+  min-width: 3.9rem;
+  text-align: right;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.char-count-alerta {
+  color: var(--danger);
+  font-weight: 600;
+}
+
 .room-new { border-style: dashed; color: var(--text-muted); }
 .room-new:hover { color: var(--text); }
 
