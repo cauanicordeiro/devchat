@@ -13,6 +13,16 @@ function createApp() {
   const app = express();
 
   app.set('trust proxy', 1);
+  app.disable('x-powered-by');
+
+  // Cabeçalhos de segurança (CSP restrita: a API só responde JSON)
+  const helmet = require('helmet');
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+    },
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  }));
   app.use(cors({ origin: FRONTEND_URL, credentials: true }));
   app.use(express.json({ limit: '16kb' }));
 
@@ -22,10 +32,11 @@ function createApp() {
   // Atrás do proxy da hospedagem, req.ip pode ser o IP do proxy para todo mundo.
   // A chave usa o primeiro IP do X-Forwarded-For (o cliente real), para o freio
   // ser por pessoa — não um balde único que bloqueia a comunidade inteira.
+  const { ipKeyGenerator } = rateLimit;
   const ipDoCliente = (req) => {
     const xff = req.headers['x-forwarded-for'];
-    if (typeof xff === 'string' && xff.length > 0) return xff.split(',')[0].trim();
-    return req.ip;
+    const ip = (typeof xff === 'string' && xff.length > 0) ? xff.split(',')[0].trim() : req.ip;
+    return ipKeyGenerator(ip);
   };
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
