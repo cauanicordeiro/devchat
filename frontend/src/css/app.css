@@ -406,6 +406,20 @@ input:focus {
   font-family: inherit;
 }
 
+.room-new { border-style: dashed; color: var(--text-muted); }
+.room-new:hover { color: var(--text); }
+
+.new-room {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.8rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+.new-room input { font-size: 0.9rem; padding: 0.55rem 0.7rem; }
+
 /* ---------- Responsivo ---------- */
 @media (max-width: 720px) {
   .layout {
@@ -444,6 +458,8 @@ input:focus {
   .room-list::-webkit-scrollbar { display: none; }
 
   .room-list h2 { display: none; }
+  .new-room { order: 4; flex-basis: 100%; }
+  .new-room input { font-size: 16px; }
   .room-item { white-space: nowrap; padding: 0.45rem 0.75rem; flex-shrink: 0; }
 
   .sidebar-footer {
