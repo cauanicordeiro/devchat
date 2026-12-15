@@ -1,18 +1,18 @@
-/* DevChat — tema escuro elegante, CSS próprio (sem framework de UI) */
+/* DevChat — identidade caucode_: verde musgo + amarelo, aurora sutil */
 :root {
-  --bg: #0f1117;
-  --bg-sidebar: #151823;
-  --bg-panel: #1a1e2e;
-  --bg-input: #232842;
-  --border: #2a2f47;
-  --text: #e8eaf2;
-  --text-muted: #9aa3bf;
-  --accent: #7c6cff;
-  --accent-hover: #6a58f5;
-  --accent-soft: rgba(124, 108, 255, 0.16);
-  --success: #3ddc84;
-  --danger: #ff6b6b;
-  --radius: 12px;
+  --bg: #141a10;
+  --bg-sidebar: #1e2619;
+  --bg-panel: #2a3521;
+  --bg-input: #232b1e;
+  --border: #3d4d2e;
+  --text: #f6f1e3;
+  --text-muted: #b9c4a8;
+  --accent: #ffc93c;
+  --accent-hover: #ffdb70;
+  --accent-soft: rgba(255, 201, 60, 0.14);
+  --success: #a8c686;
+  --danger: #ff8a7a;
+  --radius: 14px;
 }
 
 * {
@@ -23,7 +23,10 @@
 
 body {
   font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-  background: var(--bg);
+  background:
+    radial-gradient(900px 420px at 85% -10%, rgba(255, 201, 60, 0.10), transparent 60%),
+    radial-gradient(1100px 520px at 10% 0%, rgba(168, 198, 134, 0.12), transparent 60%),
+    var(--bg);
   color: var(--text);
   height: 100vh;
 }
@@ -66,7 +69,7 @@ input:focus {
   height: 2.2rem;
   border-radius: 0.6rem;
   background: var(--accent);
-  color: #fff;
+  color: #141a10;
   font-weight: 700;
   font-size: 0.95rem;
 }
@@ -79,7 +82,7 @@ input:focus {
 /* ---------- Botões ---------- */
 .btn-primary {
   background: var(--accent);
-  color: #fff;
+  color: #141a10;
   font-weight: 600;
   padding: 0.7rem 1.2rem;
   border-radius: var(--radius);
@@ -218,7 +221,7 @@ input:focus {
 
 .room-item.active {
   background: var(--accent);
-  color: #fff;
+  color: #141a10;
 }
 
 .room-hash {
