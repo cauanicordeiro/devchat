@@ -1,19 +1,81 @@
-// components/Chat.jsx - Área de mensagens, indicador de digitação e composer
+// components/Chat.jsx - Mensagens, citações, reações, figurinhas, áudio e composer
 import { useEffect, useRef, useState } from 'react';
+import api from '../services/api';
+import { FIGURINHAS, EMOJIS, EMOJIS_REACAO, figurinhaPorId } from '../figurinhas';
 
-// Espelha MAX_MESSAGE_LENGTH de backend/socket.js: o contador precisa mostrar o limite que o servidor aplica.
 const LIMITE_MENSAGEM = 1000;
 const CONTADOR_ALERTA_A_PARTIR_DE = 900;
+const AUDIO_MAX_SEGUNDOS = 60;
 
 function formatTime(iso) {
   const date = new Date(`${iso.replace(' ', 'T')}Z`);
   return date.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onTypingChange }) {
+function formatDuracao(segundos) {
+  const s = Math.max(0, Math.round(segundos || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+// Player de voz: busca o áudio com o token (a rota exige login) e toca via blob
+function AudioPlayer({ url, duracao }) {
+  const [src, setSrc] = useState(null);
+  const [tocando, setTocando] = useState(false);
+  const [erro, setErro] = useState(false);
+  const audioRef = useRef(null);
+
+  async function alternar() {
+    try {
+      if (!src) {
+        const { data } = await api.get(url, { responseType: 'blob' });
+        const objectUrl = URL.createObjectURL(data);
+        setSrc(objectUrl);
+        requestAnimationFrame(() => audioRef.current?.play());
+        return;
+      }
+      if (tocando) audioRef.current?.pause();
+      else audioRef.current?.play();
+    } catch {
+      setErro(true);
+    }
+  }
+
+  return (
+    <span className="audio-player">
+      <button type="button" className="audio-btn" onClick={alternar} aria-label={tocando ? 'Pausar áudio' : 'Ouvir áudio'}>
+        {tocando ? '⏸' : '▶'}
+      </button>
+      <span className="audio-barra" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>
+      <span className="audio-duracao">{erro ? 'erro' : formatDuracao(duracao)}</span>
+      {src && (
+        <audio
+          ref={audioRef}
+          src={src}
+          onPlay={() => setTocando(true)}
+          onPause={() => setTocando(false)}
+          onEnded={() => setTocando(false)}
+        />
+      )}
+    </span>
+  );
+}
+
+export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onReact, onUploadAudio, onTypingChange }) {
   const [draft, setDraft] = useState('');
-  const bottomRef = useRef(null);
+  const [respondendo, setRespondendo] = useState(null);
+  const [painel, setPainel] = useState(null); // 'emoji' | 'figurinhas' | null
+  const [acoesAbertas, setAcoesAbertas] = useState(null); // id da mensagem com ações visíveis
+  const [destacada, setDestacada] = useState(null);
+  const [gravando, setGravando] = useState(false);
+  const [tempoGravacao, setTempoGravacao] = useState(0);
+  const [erroAudio, setErroAudio] = useState('');
   const typingTimer = useRef(null);
+  const campoRef = useRef(null);
+  const gravadorRef = useRef(null);
+  const chunksRef = useRef([]);
+  const timerGravacaoRef = useRef(null);
+  const tempoGravacaoRef = useRef(0);
+  const cancelarGravacaoRef = useRef(false);
 
   const listRef = useRef(null);
   const pertoDoFimRef = useRef(true);
@@ -33,6 +95,14 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     setNovasAbaixo(0);
   }
 
+  function irParaMensagem(id) {
+    const el = listRef.current?.querySelector(`[data-msg-id="${id}"]`);
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setDestacada(id);
+    setTimeout(() => setDestacada(null), 1600);
+  }
+
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
@@ -47,7 +117,11 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     }
   }, [messages, currentUser.id]);
 
-  const campoRef = useRef(null);
+  useEffect(() => {
+    setRespondendo(null);
+    setPainel(null);
+    setAcoesAbertas(null);
+  }, [room.id]);
 
   function aoTeclar(event) {
     // No celular o Return quebra linha (envia só no botão); no desktop, Enter envia e Shift+Enter quebra linha
@@ -72,11 +146,85 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     event.preventDefault();
     const text = draft.trim();
     if (!text) return;
-    onSend(text);
+    onSend({ content: text, tipo: 'texto', replyTo: respondendo });
     setDraft('');
+    setRespondendo(null);
+    setPainel(null);
     if (campoRef.current) campoRef.current.style.height = 'auto';
     clearTimeout(typingTimer.current);
     onTypingChange(false);
+  }
+
+  function inserirEmoji(emoji) {
+    const campo = campoRef.current;
+    if (!campo) {
+      setDraft((d) => d + emoji);
+      return;
+    }
+    const inicio = campo.selectionStart ?? draft.length;
+    const fim = campo.selectionEnd ?? draft.length;
+    const novo = draft.slice(0, inicio) + emoji + draft.slice(fim);
+    setDraft(novo.slice(0, LIMITE_MENSAGEM));
+    requestAnimationFrame(() => {
+      campo.focus();
+      const pos = inicio + emoji.length;
+      campo.setSelectionRange(pos, pos);
+    });
+  }
+
+  function enviarFigurinha(fig) {
+    onSend({ tipo: 'figurinha', stickerId: fig.id, replyTo: respondendo });
+    setRespondendo(null);
+    setPainel(null);
+  }
+
+  async function iniciarGravacao() {
+    setErroAudio('');
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErroAudio('Seu navegador não suporta gravar áudio aqui.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mime = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg']
+        .find((m) => MediaRecorder.isTypeSupported(m));
+      const gravador = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      chunksRef.current = [];
+      cancelarGravacaoRef.current = false;
+      gravador.ondataavailable = (e) => { if (e.data.size) chunksRef.current.push(e.data); };
+      gravador.onstop = async () => {
+        stream.getTracks().forEach((t) => t.stop());
+        clearInterval(timerGravacaoRef.current);
+        setGravando(false);
+        const duracao = tempoGravacaoRef.current;
+        if (cancelarGravacaoRef.current || duracao < 1) return;
+        const blob = new Blob(chunksRef.current, { type: gravador.mimeType || 'audio/webm' });
+        try {
+          const url = await onUploadAudio(blob);
+          onSend({ tipo: 'audio', audioUrl: url, audioDuracao: Math.min(duracao, AUDIO_MAX_SEGUNDOS), replyTo: respondendo });
+          setRespondendo(null);
+        } catch {
+          setErroAudio('Não consegui enviar o áudio. Tenta de novo?');
+        }
+      };
+      gravadorRef.current = gravador;
+      tempoGravacaoRef.current = 0;
+      setTempoGravacao(0);
+      setGravando(true);
+      gravador.start();
+      timerGravacaoRef.current = setInterval(() => {
+        tempoGravacaoRef.current += 1;
+        setTempoGravacao(tempoGravacaoRef.current);
+        if (tempoGravacaoRef.current >= AUDIO_MAX_SEGUNDOS) gravadorRef.current?.stop();
+      }, 1000);
+    } catch {
+      setErroAudio('Não consegui acessar o microfone. Confere a permissão do navegador.');
+    }
+  }
+
+  function pararGravacao(cancelar) {
+    cancelarGravacaoRef.current = cancelar;
+    gravadorRef.current?.stop();
   }
 
   const typingLabel = typingUsers.length === 1
@@ -102,20 +250,71 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
           const anterior = messages[i - 1];
           const agrupada = anterior
             && anterior.user_id === message.user_id
+            && anterior.tipo === 'texto' && message.tipo === 'texto'
+            && !message.reply_to
             && (new Date(`${message.created_at.replace(' ', 'T')}Z`) - new Date(`${anterior.created_at.replace(' ', 'T')}Z`)) < 5 * 60 * 1000;
+          const figurinha = message.tipo === 'figurinha' ? figurinhaPorId(message.sticker_id) : null;
           return (
-            <article key={message.id} className={`message ${mine ? 'mine' : ''} ${agrupada ? 'grouped' : ''}`}>
+            <article
+              key={message.id}
+              data-msg-id={message.id}
+              className={`message ${mine ? 'mine' : ''} ${agrupada ? 'grouped' : ''} ${destacada === message.id ? 'destacada' : ''}`}
+              onClick={() => setAcoesAbertas((atual) => (atual === message.id ? null : message.id))}
+            >
               {!agrupada && (
                 <header>
                   <strong>{message.username}</strong>
                   <time>{formatTime(message.created_at)}</time>
                 </header>
               )}
-              <p>{message.content}</p>
+              {message.reply_to && (
+                <button type="button" className="citacao" onClick={(e) => { e.stopPropagation(); irParaMensagem(message.reply_to.id); }}>
+                  <strong>{message.reply_to.username}</strong>
+                  <span>{message.reply_to.trecho}</span>
+                </button>
+              )}
+              {message.tipo === 'figurinha' && figurinha ? (
+                <span className="figurinha" role="img" aria-label={`Figurinha: ${figurinha.label}`}>{figurinha.glyph}</span>
+              ) : message.tipo === 'audio' ? (
+                <AudioPlayer url={message.audio_url} duracao={message.audio_duracao} />
+              ) : (
+                <p>{message.content}</p>
+              )}
+              {message.reactions?.length > 0 && (
+                <div className="reacoes">
+                  {message.reactions.map((r) => (
+                    <button
+                      key={r.emoji}
+                      type="button"
+                      className={`reacao ${r.users.includes(currentUser.id) ? 'minha' : ''}`}
+                      onClick={(e) => { e.stopPropagation(); onReact(message.id, r.emoji); }}
+                      aria-label={`Reagir com ${r.emoji} (${r.count})`}
+                    >
+                      {r.emoji} {r.count}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {acoesAbertas === message.id && message.id > 0 && (
+                <div className="msg-acoes" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={() => { setRespondendo(message); setAcoesAbertas(null); campoRef.current?.focus(); }}
+                  >
+                    ↩ Responder
+                  </button>
+                  <span className="msg-acoes-sep" aria-hidden="true" />
+                  {EMOJIS_REACAO.map((emoji) => (
+                    <button key={emoji} type="button" onClick={() => { onReact(message.id, emoji); setAcoesAbertas(null); }} aria-label={`Reagir com ${emoji}`}>
+                      {emoji}
+                    </button>
+                  ))}
+                </div>
+              )}
             </article>
           );
         })}
-        <div ref={bottomRef} />
+        <div />
       </div>
 
       {novasAbaixo > 0 && (
@@ -133,26 +332,90 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
         )}
       </div>
 
-      <form className="composer" onSubmit={handleSubmit}>
-        <textarea
-          ref={campoRef}
-          value={draft}
-          onChange={handleChange}
-          onKeyDown={aoTeclar}
-          placeholder={`Mensagem em #${room.slug}`}
-          maxLength={LIMITE_MENSAGEM}
-          rows={1}
-          aria-label="Mensagem"
-        />
-        {draft && (
-          <span className={`char-count ${draft.length > CONTADOR_ALERTA_A_PARTIR_DE ? 'char-count-alerta' : ''}`}>
-            {draft.length}/{LIMITE_MENSAGEM}
+      {respondendo && (
+        <div className="respondendo-barra">
+          <span>
+            Respondendo a <strong>{respondendo.username}</strong>:{' '}
+            {respondendo.tipo === 'figurinha' ? 'Figurinha' : respondendo.tipo === 'audio' ? 'Mensagem de voz' : String(respondendo.content || '').slice(0, 60)}
           </span>
-        )}
-        <button className="btn-primary" type="submit" disabled={!draft.trim()}>
-          Enviar
-        </button>
-      </form>
+          <button type="button" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta">✕</button>
+        </div>
+      )}
+
+      {painel === 'emoji' && (
+        <div className="painel-emojis" role="group" aria-label="Emojis">
+          {EMOJIS.map((emoji) => (
+            <button key={emoji} type="button" onClick={() => inserirEmoji(emoji)} aria-label={`Emoji ${emoji}`}>{emoji}</button>
+          ))}
+        </div>
+      )}
+
+      {painel === 'figurinhas' && (
+        <div className="painel-figurinhas" role="group" aria-label="Figurinhas">
+          {FIGURINHAS.map((fig) => (
+            <button key={fig.id} type="button" onClick={() => enviarFigurinha(fig)} aria-label={`Enviar figurinha ${fig.label}`}>
+              <span aria-hidden="true">{fig.glyph}</span>
+              <small>{fig.label}</small>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {erroAudio && <p className="audio-erro" role="alert">{erroAudio}</p>}
+
+      {gravando ? (
+        <div className="gravando-barra">
+          <span className="gravando-ponto" aria-hidden="true" />
+          <span>Gravando… {formatDuracao(tempoGravacao)} / {formatDuracao(AUDIO_MAX_SEGUNDOS)}</span>
+          <button type="button" className="btn-ghost" onClick={() => pararGravacao(true)}>Cancelar</button>
+          <button type="button" className="btn-primary" onClick={() => pararGravacao(false)}>Enviar áudio</button>
+        </div>
+      ) : (
+        <form className="composer" onSubmit={handleSubmit}>
+          <button
+            type="button"
+            className="composer-btn"
+            onClick={() => setPainel((p) => (p === 'emoji' ? null : 'emoji'))}
+            aria-label="Abrir emojis"
+          >
+            😊
+          </button>
+          <button
+            type="button"
+            className="composer-btn"
+            onClick={() => setPainel((p) => (p === 'figurinhas' ? null : 'figurinhas'))}
+            aria-label="Abrir figurinhas"
+          >
+            🧸
+          </button>
+          <div className="composer-campo">
+            <textarea
+              ref={campoRef}
+              value={draft}
+              onChange={handleChange}
+              onKeyDown={aoTeclar}
+              placeholder={`Mensagem em #${room.slug}`}
+              maxLength={LIMITE_MENSAGEM}
+              rows={1}
+              aria-label="Mensagem"
+            />
+            {draft.length > 0 && (
+              <span className={`char-count ${draft.length >= CONTADOR_ALERTA_A_PARTIR_DE ? 'char-count-alerta' : ''}`}>
+                {draft.length}/{LIMITE_MENSAGEM}
+              </span>
+            )}
+          </div>
+          {draft.trim() ? (
+            <button className="btn-primary" type="submit">
+              Enviar
+            </button>
+          ) : (
+            <button type="button" className="composer-btn mic" onClick={iniciarGravacao} aria-label="Gravar áudio">
+              🎙️
+            </button>
+          )}
+        </form>
+      )}
     </main>
   );
 }

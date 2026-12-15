@@ -2,31 +2,11 @@
 import { useState } from 'react';
 import api from '../services/api';
 
-function EyeIcon({ off }) {
-  return (
-    <svg
-      width="20"
-      height="20"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
-      <circle cx="12" cy="12" r="3" />
-      {off && <path d="M4 4l16 16" />}
-    </svg>
-  );
-}
-
 export default function Auth({ onAuth, tema, onAlternarTema }) {
   const [mode, setMode] = useState('login');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [mostrarSenha, setMostrarSenha] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -56,7 +36,6 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
           {tema === 'dark' ? '☀️ Tema claro' : '🌙 Tema escuro'}
         </button>
       </div>
-
       <form className="auth-card" onSubmit={handleSubmit}>
         <div className="brand">
           <span className="brand-mark">{'</>'}</span>
@@ -71,16 +50,17 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
             onChange={(e) => setUsername(e.target.value)}
             placeholder="seu-usuario"
             autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
             required
           />
         </label>
 
-        <div className="auth-field">
-          <label htmlFor="auth-password">Senha</label>
-          <div className="password-field">
+        <label>
+          Senha
+          <span className="campo-senha">
             <input
-              id="auth-password"
-              type={showPassword ? 'text' : 'password'}
+              type={mostrarSenha ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••"
@@ -91,15 +71,19 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
             />
             <button
               type="button"
-              className="password-toggle"
-              onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
-              title={showPassword ? 'Ocultar senha' : 'Mostrar senha'}
+              className="btn-olho"
+              onClick={() => setMostrarSenha((v) => !v)}
+              aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+              title={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
             >
-              <EyeIcon off={showPassword} />
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                <circle cx="12" cy="12" r="3" />
+                {!mostrarSenha && <line x1="3" y1="3" x2="21" y2="21" />}
+              </svg>
             </button>
-          </div>
-        </div>
+          </span>
+        </label>
 
         {error && <p className="auth-error">{error}</p>}
 
@@ -112,15 +96,14 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
           type="button"
           onClick={() => {
             setMode(mode === 'login' ? 'register' : 'login');
-            setShowPassword(false);
+            setMostrarSenha(false);
             setError('');
           }}
         >
           {mode === 'login' ? 'Ainda não tem conta? Cadastre-se' : 'Já tem conta? Faça login'}
         </button>
-      </form>
-
-      <p className="criado-por">criado por <strong>caucode_</strong> 💛</p>
+              </form>
+        <p className="criado-por" style={{ textAlign: 'center' }}>criado por <strong>caucode_</strong> 💛</p>
     </div>
   );
 }
