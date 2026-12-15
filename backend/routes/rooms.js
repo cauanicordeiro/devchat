@@ -32,16 +32,69 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
     }
 
     const rows = await all(
-      `SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.created_at
+      `SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.tipo,
+              m.sticker_id, m.audio_url, m.audio_duracao, m.reply_to_id, m.created_at,
+              ru.username AS reply_username, rm.content AS reply_content, rm.tipo AS reply_tipo
        FROM messages m
        JOIN users u ON u.id = m.user_id
+       LEFT JOIN messages rm ON rm.id = m.reply_to_id
+       LEFT JOIN users ru ON ru.id = rm.user_id
        WHERE m.room_id = ?
        ORDER BY m.id DESC
        LIMIT ?`,
       [roomId, HISTORY_LIMIT],
     );
 
-    return res.json(rows.reverse());
+    const mensagens = rows.reverse().map((row) => ({
+      id: row.id,
+      room_id: row.room_id,
+      user_id: row.user_id,
+      username: row.username,
+      content: row.content,
+      tipo: row.tipo || 'texto',
+      sticker_id: row.sticker_id,
+      audio_url: row.audio_url,
+      audio_duracao: row.audio_duracao,
+      created_at: row.created_at,
+      reply_to: row.reply_to_id
+        ? {
+            id: row.reply_to_id,
+            username: row.reply_username,
+            trecho: row.reply_tipo === 'figurinha'
+              ? 'Figurinha'
+              : row.reply_tipo === 'audio'
+                ? 'Mensagem de voz'
+                : String(row.reply_content || '').slice(0, 80),
+          }
+        : null,
+      reactions: [],
+    }));
+
+    if (mensagens.length) {
+      const ids = mensagens.map((m) => m.id);
+      const reacoes = await all(
+        `SELECT message_id, emoji, user_id FROM reactions
+         WHERE message_id IN (${ids.map(() => '?').join(',')})
+         ORDER BY created_at`,
+        ids,
+      );
+      const porMensagem = new Map();
+      reacoes.forEach((r) => {
+        if (!porMensagem.has(r.message_id)) porMensagem.set(r.message_id, []);
+        porMensagem.get(r.message_id).push(r);
+      });
+      mensagens.forEach((m) => {
+        const linhas = porMensagem.get(m.id) || [];
+        const mapa = new Map();
+        linhas.forEach(({ emoji, user_id }) => {
+          if (!mapa.has(emoji)) mapa.set(emoji, []);
+          mapa.get(emoji).push(user_id);
+        });
+        m.reactions = [...mapa.entries()].map(([emoji, users]) => ({ emoji, count: users.length, users }));
+      });
+    }
+
+    return res.json(mensagens);
   } catch (err) {
     console.error('Erro ao buscar mensagens:', err.message);
     return res.status(500).json({ error: 'Erro interno ao buscar mensagens' });
