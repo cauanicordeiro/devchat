@@ -40,7 +40,7 @@ button {
   color: inherit;
 }
 
-input {
+input, textarea {
   font: inherit;
   color: var(--text);
   background: var(--bg-input);
@@ -345,6 +345,8 @@ input:focus {
 }
 
 .message p {
+  white-space: pre-wrap;
+  word-break: break-word;
   line-height: 1.45;
   overflow-wrap: anywhere;
 }
@@ -396,8 +398,12 @@ input:focus {
   background: var(--bg-panel);
 }
 
-.composer input {
+.composer textarea {
   flex: 1;
+  resize: none;
+  line-height: 1.35;
+  max-height: 120px;
+  font-family: inherit;
 }
 
 /* ---------- Responsivo ---------- */
@@ -465,11 +471,13 @@ input:focus {
   .composer { padding: 0.6rem 0.7rem; gap: 0.5rem; }
 
   /* Evita zoom automático do iOS ao focar */
-  .composer input, .auth-card input { font-size: 16px; }
+  .composer textarea, .auth-card input { font-size: 16px; }
 
   .composer {
     padding-bottom: calc(0.75rem + env(safe-area-inset-bottom));
   }
+
+  .composer textarea { resize: none; line-height: 1.35; max-height: 120px; }
 
   .auth-card { margin: 1rem; padding: 1.4rem 1.1rem; }
 }
