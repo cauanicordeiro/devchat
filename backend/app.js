@@ -80,6 +80,17 @@ function createApp() {
   });
   app.post('/audio', audioLimiter);
 
+  // Push: teto para assinar/testar, para ninguém transformar em spam
+  const pushLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 20,
+    keyGenerator: ipDoCliente,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Muitas tentativas com notificações. Aguarde um pouco.' },
+  });
+  app.use('/push', pushLimiter);
+
   // Rota de saúde
   app.get('/', (req, res) => {
     res.json({ status: 'ok', service: 'devchat-api' });
@@ -89,6 +100,7 @@ function createApp() {
   app.use('/rooms', require('./routes/rooms'));
   app.use('/audio', require('./routes/audio'));
   app.use('/perfil', require('./routes/perfil'));
+  app.use('/push', require('./routes/push'));
 
   return app;
 }

@@ -5,6 +5,7 @@ const path = require('path');
 const { get, run, all } = require('./db');
 const { verifyToken } = require('./middleware/auth');
 const { FIGURINHAS, EMOJIS_REACAO } = require('./constantes');
+const { notificarNovaMensagem } = require('./push');
 
 const MAX_MESSAGE_LENGTH = 1000;
 const AUDIO_URL_RE = /^\/audio\/[a-f0-9]{32}\.(webm|mp4|ogg|m4a|mp3)$/;
@@ -67,6 +68,22 @@ function agruparReacoes(linhas) {
 // Um usuário pode ter várias abas abertas; ele só sai da lista quando a última fecha.
 const presence = new Map();
 
+// Conexões globais: userId -> Set<socketId> (independente da sala).
+// É o que decide quem está "no app" e não precisa de push.
+const connectedUsers = new Map();
+
+function registrarConexao(userId, socketId) {
+  if (!connectedUsers.has(userId)) connectedUsers.set(userId, new Set());
+  connectedUsers.get(userId).add(socketId);
+}
+
+function removerConexao(userId, socketId) {
+  const sockets = connectedUsers.get(userId);
+  if (!sockets) return;
+  sockets.delete(socketId);
+  if (sockets.size === 0) connectedUsers.delete(userId);
+}
+
 function roomKey(roomId) {
   return `room:${roomId}`;
 }
@@ -111,6 +128,7 @@ function setupSocket(httpServer, corsOrigin) {
 
   io.on('connection', (socket) => {
     const user = socket.user;
+    registrarConexao(user.id, socket.id);
     let currentRoomId = null;
 
     const emitPresence = (roomId) => {
@@ -234,6 +252,16 @@ function setupSocket(httpServer, corsOrigin) {
         const message = await montarMensagem(lastID);
         io.to(roomKey(currentRoomId)).emit('message:new', message);
         if (ack) ack({ ok: true, message });
+
+        // Push para quem assinou e está offline (não bloqueia o envio).
+        const salaId = currentRoomId;
+        get('SELECT slug FROM rooms WHERE id = ?', [salaId])
+          .then((sala) => notificarNovaMensagem(
+            message,
+            sala?.slug || 'geral',
+            new Set(connectedUsers.keys()),
+          ))
+          .catch((err) => console.error('Erro ao notificar push:', err.message));
       } catch (err) {
         console.error('Erro ao enviar mensagem:', err.message);
         if (ack) ack({ error: 'Erro interno ao enviar mensagem' });
@@ -306,7 +334,10 @@ function setupSocket(httpServer, corsOrigin) {
       });
     });
 
-    socket.on('disconnect', () => leaveCurrentRoom());
+    socket.on('disconnect', () => {
+      removerConexao(user.id, socket.id);
+      leaveCurrentRoom();
+    });
   });
 
   return io;
