@@ -11,14 +11,20 @@ export default function Notificacoes() {
 
   useEffect(() => {
     let vivo = true;
-    estadoNotificacoes()
-      .then((atual) => {
-        if (!vivo) return;
-        setEstado(atual);
-        if (atual === 'ativo') sincronizarAssinatura();
-      })
-      .catch(() => vivo && setEstado('sem-suporte'));
-    return () => { vivo = false; };
+    const conferir = () => {
+      estadoNotificacoes()
+        .then((atual) => {
+          if (!vivo) return;
+          setEstado(atual);
+          if (atual === 'ativo') sincronizarAssinatura();
+        })
+        .catch(() => vivo && setEstado('sem-suporte'));
+    };
+    conferir();
+    // Ao voltar para o app (ex.: depois de liberar nas configurações), reconfere
+    const aoVoltar = () => { if (document.visibilityState === 'visible') conferir(); };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
   }, []);
 
   const alternar = useCallback(async () => {
@@ -28,9 +34,12 @@ export default function Notificacoes() {
       const novo = estado === 'ativo'
         ? await desativarNotificacoes()
         : await ativarNotificacoes();
-      setEstado(novo);
+      setEstado(novo === 'pendente' ? 'inativo' : novo);
       if (novo === 'negado') {
         setAviso('Permissão negada. Dá pra liberar nas configurações do navegador.');
+      }
+      if (novo === 'pendente') {
+        setAviso('O pedido não apareceu? Fecha o app por completo e abre de novo pelo ícone da tela de início, depois toca aqui outra vez.');
       }
     } catch {
       setAviso('Não deu agora. Tenta de novo em instantes?');
