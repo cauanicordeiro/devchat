@@ -969,6 +969,12 @@ input:focus {
   margin-bottom: 1rem;
 }
 
+/* Sem isto o bloco do nome não encolhe e o username longo vaza do cartão */
+.perfil-topo > div {
+  min-width: 0;
+  flex: 1;
+}
+
 .perfil-avatar {
   display: flex;
   align-items: center;
