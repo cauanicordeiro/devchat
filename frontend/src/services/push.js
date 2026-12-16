@@ -47,7 +47,10 @@ export async function sincronizarAssinatura() {
 
 export async function ativarNotificacoes() {
   const permissao = await Notification.requestPermission();
-  if (permissao !== 'granted') return 'negado';
+  if (permissao === 'denied') return 'negado';
+  // iOS às vezes não mostra o pedido (ex.: app recém-atualizado) e devolve
+  // 'default': nesse caso orientamos fechar e reabrir pelo ícone.
+  if (permissao !== 'granted') return 'pendente';
   const registro = await navigator.serviceWorker.ready;
   const { data } = await api.get('/push/chave-publica');
   const assinatura = await registro.pushManager.subscribe({
