@@ -126,7 +126,7 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
             aria-label={`Ver perfil de ${user.username}`}
           >
             <span className="presence-dot" />
-            <span>{user.username}</span>
+            <span>{user.nome_exibicao || user.username}</span>
             {user.id === currentUser.id && <span className="you-badge">você</span>}
           </button>
         ))}
