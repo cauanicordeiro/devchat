@@ -63,6 +63,22 @@ function initializeDatabase() {
 
     db.run('CREATE INDEX IF NOT EXISTS idx_messages_room ON messages(room_id, id)');
 
+    // Colunas do perfil (bio, stacks, LinkedIn, avatar) — adiciona só se faltar.
+    const colunasPerfil = [
+      ['bio', "TEXT NOT NULL DEFAULT ''"],
+      ['stacks', "TEXT NOT NULL DEFAULT ''"],
+      ['linkedin', "TEXT NOT NULL DEFAULT ''"],
+      ['avatar_emoji', "TEXT NOT NULL DEFAULT ''"],
+    ];
+    db.all('PRAGMA table_info(users)', (err, colunas) => {
+      const existentes = new Set(err ? [] : colunas.map((c) => c.name));
+      colunasPerfil
+        .filter(([nome]) => !existentes.has(nome))
+        .forEach(([nome, tipo]) => {
+          db.run(`ALTER TABLE users ADD COLUMN ${nome} ${tipo}`);
+        });
+    });
+
     // Colunas novas (resposta citada, figurinha, áudio) — adiciona só se faltar.
     // O ready só resolve depois das alterações, para nenhuma query chegar antes.
     const colunasNovas = [

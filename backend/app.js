@@ -88,6 +88,7 @@ function createApp() {
   app.use('/auth', require('./routes/auth'));
   app.use('/rooms', require('./routes/rooms'));
   app.use('/audio', require('./routes/audio'));
+  app.use('/perfil', require('./routes/perfil'));
 
   return app;
 }
