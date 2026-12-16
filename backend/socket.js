@@ -100,14 +100,9 @@ function addPresence(roomId, user, socketId) {
   if (!presence.has(roomId)) presence.set(roomId, new Map());
   const users = presence.get(roomId);
   if (!users.has(user.id)) {
-    users.set(user.id, { username: user.username, nome_exibicao: '', sockets: new Set() });
-    // Nome de exibição vem do banco (o token só carrega username)
-    get('SELECT nome_exibicao FROM users WHERE id = ?', [user.id])
-      .then((row) => {
-        const info = users.get(user.id);
-        if (info && row) info.nome_exibicao = row.nome_exibicao || '';
-      })
-      .catch(() => {});
+    users.set(user.id, { username: user.username, nome_exibicao: user.nome_exibicao || '', sockets: new Set() });
+  } else if (user.nome_exibicao) {
+    users.get(user.id).nome_exibicao = user.nome_exibicao;
   }
   users.get(user.id).sockets.add(socketId);
 }
@@ -126,11 +121,14 @@ function setupSocket(httpServer, corsOrigin) {
   });
 
   // Autenticação no handshake: o cliente envia o JWT em socket.handshake.auth.token
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) return next(new Error('Token não fornecido'));
     try {
       socket.user = verifyToken(token);
+      // Nome de exibição vem do banco (o token só carrega username)
+      const row = await get('SELECT nome_exibicao FROM users WHERE id = ?', [socket.user.id]).catch(() => null);
+      socket.user.nome_exibicao = row?.nome_exibicao || '';
       return next();
     } catch {
       return next(new Error('Token inválido ou expirado'));
