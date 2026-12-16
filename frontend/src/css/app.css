@@ -1125,8 +1125,14 @@ input:focus {
 
   .topbar-titulo { font-weight: 700; font-size: 1.05rem; }
 
-  .menu-botao {
+  .topbar-marca {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
     margin-left: auto;
+  }
+
+  .menu-botao {
     background: var(--bg-panel);
     border: 1px solid var(--border);
     border-radius: 10px;
