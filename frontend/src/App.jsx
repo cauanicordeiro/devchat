@@ -5,6 +5,7 @@ import { connectSocket, disconnectSocket } from './services/socket';
 import Auth from './components/Auth';
 import Sidebar from './components/Sidebar';
 import Chat from './components/Chat';
+import Perfil from './components/Perfil';
 
 function loadSession() {
   const token = localStorage.getItem('devchat:token');
@@ -35,6 +36,7 @@ export default function App() {
   const [naoLidas, setNaoLidas] = useState({}); // roomId -> mensagens novas em salas não abertas
   const [connected, setConnected] = useState(false);
   const [tema, setTema] = useState(temaInicial);
+  const [perfilAberto, setPerfilAberto] = useState(null); // username do perfil aberto
 
   useEffect(() => { aplicarTema(tema); }, [tema]);
 
@@ -309,6 +311,7 @@ export default function App() {
         naoLidas={naoLidas}
         currentUser={session.user}
         onLogout={handleLogout}
+        onVerPerfil={setPerfilAberto}
       />
       {activeRoom ? (
         <Chat
@@ -321,11 +324,19 @@ export default function App() {
           onReact={reactToMessage}
           onUploadAudio={uploadAudio}
           onTypingChange={handleTypingChange}
+          onVerPerfil={setPerfilAberto}
         />
       ) : (
         <main className="chat">
           <p className="empty-state">{connected ? 'Carregando salas...' : 'Conectando...'}</p>
         </main>
+      )}
+      {perfilAberto && (
+        <Perfil
+          username={perfilAberto}
+          currentUser={session.user}
+          onClose={() => setPerfilAberto(null)}
+        />
       )}
     </div>
   );
