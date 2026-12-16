@@ -39,11 +39,26 @@ export default function App() {
   const [perfilAberto, setPerfilAberto] = useState(null); // username do perfil aberto
 
   useEffect(() => { aplicarTema(tema); }, [tema]);
+  useEffect(() => { roomsRef.current = rooms; }, [rooms]);
+
+  // Toque numa notificação com o app aberto: o service worker pede a sala.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return undefined;
+    const aoReceber = (event) => {
+      if (event.data?.tipo !== 'abrir-sala') return;
+      const sala = roomsRef.current.find((r) => r.id === event.data.salaId);
+      if (sala) selectRoom(sala);
+    };
+    navigator.serviceWorker.addEventListener('message', aoReceber);
+    return () => navigator.serviceWorker.removeEventListener('message', aoReceber);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const alternarTema = useCallback(() => {
     setTema((atual) => (atual === 'dark' ? 'light' : 'dark'));
   }, []);
   const socketRef = useRef(null);
+  const roomsRef = useRef([]);
   const activeRoomRef = useRef(null);
   const cacheRef = useRef(new Map()); // roomId -> mensagens (histórico instantâneo ao voltar)
   const pendentesRef = useRef([]); // envios aguardando reconexão (nunca somem)
@@ -155,9 +170,19 @@ export default function App() {
     api.get('/rooms')
       .then(({ data }) => {
         setRooms(data);
+        roomsRef.current = data;
         if (data.length > 0) {
+          // Chegou por notificação push (?sala=N): abre direto naquela sala.
+          const daNotificacao = Number(new URLSearchParams(window.location.search).get('sala'));
+          if (daNotificacao) {
+            window.history.replaceState(null, '', window.location.pathname);
+          }
           const salva = Number(localStorage.getItem('devchat:sala'));
-          selectRoom(data.find((r) => r.id === salva) || data[0]);
+          selectRoom(
+            data.find((r) => r.id === daNotificacao)
+            || data.find((r) => r.id === salva)
+            || data[0],
+          );
         }
       })
       .catch(() => handleLogout());
