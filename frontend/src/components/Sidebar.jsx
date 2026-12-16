@@ -1,5 +1,6 @@
 // components/Sidebar.jsx - Salas temáticas e usuários online
 import { useState } from 'react';
+import Notificacoes from './Notificacoes';
 
 export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoom, onlineUsers, naoLidas = {}, currentUser, onLogout, tema, onAlternarTema, onVerPerfil }) {
   const [criando, setCriando] = useState(false);
@@ -142,6 +143,7 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
         </button>
         <button className="btn-ghost" onClick={onLogout}>Sair</button>
       </footer>
+      <Notificacoes />
           <button type="button" className="tema-toggle" onClick={onAlternarTema} aria-label="Alternar tema claro e escuro" style={{ margin: '0.4rem' }}>
         {tema === 'dark' ? '☀️' : '🌙'}<span className="tema-texto"> {tema === 'dark' ? 'Tema claro' : 'Tema escuro'}</span>
       </button>
