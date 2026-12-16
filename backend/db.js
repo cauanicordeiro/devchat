@@ -114,6 +114,28 @@ function initializeDatabase() {
       )
     `);
 
+    // Push: configurações do servidor (ex.: chaves VAPID geradas no 1º boot)
+    db.run(`
+      CREATE TABLE IF NOT EXISTS configuracoes (
+        chave TEXT PRIMARY KEY,
+        valor TEXT NOT NULL
+      )
+    `);
+
+    // Push: uma assinatura por aparelho/navegador de cada usuário
+    db.run(`
+      CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL,
+        endpoint TEXT UNIQUE NOT NULL,
+        p256dh TEXT NOT NULL,
+        auth TEXT NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+    db.run('CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id)');
+
     function semearSalas() {
       // Seed das salas temáticas (idempotente)
       const stmt = db.prepare('INSERT OR IGNORE INTO rooms (slug, name, description) VALUES (?, ?, ?)');

@@ -917,6 +917,30 @@ input:focus {
 }
 .tema-toggle:hover { border-color: var(--accent); }
 
+/* Notificações push (sidebar) */
+.notificacoes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.4rem;
+}
+.notificacoes-botao { justify-content: flex-start; }
+.notificacoes-botao:disabled { opacity: 0.6; cursor: wait; }
+.notificacoes-teste {
+  align-self: flex-start;
+  padding: 0.15rem 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.notificacoes-teste:hover { color: var(--accent); }
+.notificacoes-dica {
+  color: var(--text-muted);
+  font-size: 0.78rem;
+  line-height: 1.45;
+}
+
 
 /* PWA instalado: respeita a barra de status/notch do iPhone */
 .sidebar { padding-top: calc(1rem + env(safe-area-inset-top)); }
