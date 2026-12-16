@@ -22,22 +22,34 @@ function AudioPlayer({ url, duracao }) {
   const [src, setSrc] = useState(null);
   const [tocando, setTocando] = useState(false);
   const [erro, setErro] = useState(false);
+  const [querTocar, setQuerTocar] = useState(false);
   const audioRef = useRef(null);
 
-  async function alternar() {
-    try {
-      if (!src) {
-        const { data } = await api.get(url, { responseType: 'blob' });
-        const objectUrl = URL.createObjectURL(data);
-        setSrc(objectUrl);
-        requestAnimationFrame(() => audioRef.current?.play());
-        return;
-      }
-      if (tocando) audioRef.current?.pause();
-      else audioRef.current?.play();
-    } catch {
-      setErro(true);
+  // O <audio> fica sempre montado (ref estável). Quando o blob chega,
+  // tenta tocar; se o iOS recusar por falta de gesto, o botão segue em
+  // play e o próximo toque toca de forma síncrona.
+  useEffect(() => {
+    if (src && querTocar) {
+      audioRef.current?.play().catch(() => {});
+      setQuerTocar(false);
     }
+  }, [src, querTocar]);
+
+  useEffect(() => () => { if (src) URL.revokeObjectURL(src); }, [src]);
+
+  async function alternar() {
+    if (!src) {
+      try {
+        const { data } = await api.get(url, { responseType: 'blob' });
+        setQuerTocar(true);
+        setSrc(URL.createObjectURL(data));
+      } catch {
+        setErro(true);
+      }
+      return;
+    }
+    if (tocando) audioRef.current?.pause();
+    else audioRef.current?.play().catch(() => {});
   }
 
   return (
@@ -47,15 +59,15 @@ function AudioPlayer({ url, duracao }) {
       </button>
       <span className="audio-barra" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>
       <span className="audio-duracao">{erro ? 'erro' : formatDuracao(duracao)}</span>
-      {src && (
-        <audio
-          ref={audioRef}
-          src={src}
-          onPlay={() => setTocando(true)}
-          onPause={() => setTocando(false)}
-          onEnded={() => setTocando(false)}
-        />
-      )}
+      <audio
+        ref={audioRef}
+        src={src || undefined}
+        preload="none"
+        playsInline
+        onPlay={() => setTocando(true)}
+        onPause={() => setTocando(false)}
+        onEnded={() => setTocando(false)}
+      />
     </span>
   );
 }
