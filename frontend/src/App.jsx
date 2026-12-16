@@ -153,7 +153,10 @@ export default function App() {
     api.get('/rooms')
       .then(({ data }) => {
         setRooms(data);
-        if (data.length > 0) selectRoom(data[0]);
+        if (data.length > 0) {
+          const salva = Number(localStorage.getItem('devchat:sala'));
+          selectRoom(data.find((r) => r.id === salva) || data[0]);
+        }
       })
       .catch(() => handleLogout());
 
@@ -173,6 +176,7 @@ export default function App() {
 
   const selectRoom = useCallback(async (room) => {
     activeRoomRef.current = room;
+    localStorage.setItem('devchat:sala', String(room.id));
     setActiveRoom(room);
     setNaoLidas((prev) => ({ ...prev, [room.id]: 0 }));
     // Mostra o que já temos na hora; o histórico fresco mescla por cima
