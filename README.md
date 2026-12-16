@@ -14,6 +14,8 @@ Chat em tempo real para desenvolvedores, com salas temáticas, presença online 
 - Figurinhas de um pacote fechado (sem upload de imagem, validado no servidor)
 - Mensagens de voz de até 60 segundos (upload autenticado, com limite de tamanho e rate limit)
 - Salas criadas pela comunidade, badges de não lidas e PWA instalável
+- Notificações push (Web Push + VAPID): mensagem nova avisa quem ativou e está offline, e tocar na notificação abre direto na sala. No iPhone, funciona com o app instalado na tela de início (iOS 16.4+)
+- Perfil de usuário com bio, stacks, LinkedIn e avatar por emoji ou iniciais (sem upload de imagem)
 - Autenticação no handshake do Socket.io — conexões sem token válido são recusadas
 - Layout responsivo com temas claro/escuro (dia/noite), feito com CSS próprio (sem framework de UI)
 
@@ -102,7 +104,7 @@ cd backend
 npm test
 ```
 
-Os testes sobem o servidor real e cobrem: cadastro/login, listagem de salas, dois clientes trocando mensagens na mesma sala via Socket.io, presença, indicador de digitação, histórico e recusa de conexão sem token.
+Os testes sobem o servidor real e cobrem: cadastro/login, listagem de salas, dois clientes trocando mensagens na mesma sala via Socket.io, presença, indicador de digitação, histórico, recusa de conexão sem token e o fluxo de push (assinatura válida/inválida, quem recebe, quem não recebe e limpeza de assinatura morta, com o enviador de push substituído por um falso para não usar a rede).
 
 ## Endpoints da API
 
@@ -115,6 +117,12 @@ Os testes sobem o servidor real e cobrem: cadastro/login, listagem de salas, doi
 | GET    | `/rooms/:id/messages`   | Últimas 50 mensagens da sala                | Sim (Bearer) |
 | POST   | `/audio`                | Upload de mensagem de voz (áudio bruto)     | Sim (Bearer) |
 | GET    | `/audio/:arquivo`       | Entrega o áudio enviado                     | Sim (Bearer) |
+| GET    | `/perfil/:username`     | Perfil público (bio, stacks, LinkedIn)      | Sim (Bearer) |
+| PUT    | `/perfil`               | Atualiza o próprio perfil                   | Sim (Bearer) |
+| GET    | `/push/chave-publica`   | Chave VAPID pública para assinar push       | Sim (Bearer) |
+| POST   | `/push/assinar`         | Registra a assinatura push deste aparelho   | Sim (Bearer) |
+| DELETE | `/push/assinar`         | Remove a assinatura push deste aparelho     | Sim (Bearer) |
+| POST   | `/push/teste`           | Envia uma notificação de teste para si      | Sim (Bearer) |
 
 ## Eventos do Socket.io
 
@@ -138,7 +146,7 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 
 ## Variáveis de ambiente
 
-**Backend** (`backend/.env`): `JWT_SECRET`, `PORT`, `FRONTEND_URL` (origem liberada no CORS, REST e Socket.io).
+**Backend** (`backend/.env`): `JWT_SECRET`, `PORT`, `FRONTEND_URL` (origem liberada no CORS, REST e Socket.io). Opcional: `VAPID_SUBJECT` (identificação do remetente push; o padrão é a URL pública do app). As chaves VAPID são geradas no primeiro boot e guardadas no banco — a privada nunca sai do servidor.
 
 **Frontend** (`frontend/.env`): `VITE_API_URL` (URL base da API).
 
