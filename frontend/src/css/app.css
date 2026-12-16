@@ -984,7 +984,12 @@ input:focus {
   flex-shrink: 0;
 }
 
-.perfil-topo h2 { font-size: 1.15rem; word-break: break-all; }
+.perfil-topo h2 {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  padding-right: 1.6rem;
+}
 .perfil-desde { color: var(--text-muted); font-size: 0.82rem; }
 .perfil-bio { line-height: 1.5; margin-bottom: 0.9rem; white-space: pre-wrap; }
 .perfil-vazio { color: var(--text-muted); }
@@ -1089,7 +1094,13 @@ input:focus {
   width: 100%;
 }
 
-.current-user-botao { width: auto; }
+.current-user-botao {
+  width: auto;
+  max-width: 150px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
 /* ===== Sidebar mobile (drawer) ===== */
 .topbar-mobile { display: none; }
