@@ -32,8 +32,6 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
   return (
     <>
       <header className="topbar-mobile">
-        <span className="brand-mark">{'</>'}</span>
-        <span className="topbar-titulo">DevChat<span style={{ color: 'var(--accent)' }}>_</span></span>
         <button
           type="button"
           className="menu-botao"
@@ -43,6 +41,10 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
         >
           ☰
         </button>
+        <span className="topbar-marca">
+          <span className="brand-mark">{'</>'}</span>
+          <span className="topbar-titulo">DevChat<span style={{ color: 'var(--accent)' }}>_</span></span>
+        </span>
       </header>
       {menuAberto && <div className="drawer-overlay" onClick={() => setMenuAberto(false)} aria-hidden="true" />}
       <aside className={`sidebar ${menuAberto ? 'aberta' : ''}`}>
