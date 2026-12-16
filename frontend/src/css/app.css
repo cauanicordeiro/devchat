@@ -367,8 +367,18 @@ input:focus {
   align-self: flex-end;
   background: var(--accent);
   border-color: transparent;
-  color: #fff;
+  color: #141a10;
   border-radius: 14px 14px 4px 14px;
+}
+
+.message.mine .citacao {
+  background: rgba(20, 26, 16, 0.12);
+  border-left-color: #141a10;
+  color: #141a10;
+}
+
+.message.mine .citacao span {
+  color: rgba(20, 26, 16, 0.78);
 }
 
 .message header {
