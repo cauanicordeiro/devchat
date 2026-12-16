@@ -32,9 +32,9 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
     }
 
     const rows = await all(
-      `SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.tipo,
+      `SELECT m.id, m.room_id, m.user_id, u.username, u.nome_exibicao, m.content, m.tipo,
               m.sticker_id, m.audio_url, m.audio_duracao, m.reply_to_id, m.created_at,
-              ru.username AS reply_username, rm.content AS reply_content, rm.tipo AS reply_tipo
+              ru.username AS reply_username, ru.nome_exibicao AS reply_nome_exibicao, rm.content AS reply_content, rm.tipo AS reply_tipo
        FROM messages m
        JOIN users u ON u.id = m.user_id
        LEFT JOIN messages rm ON rm.id = m.reply_to_id
@@ -50,6 +50,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
       room_id: row.room_id,
       user_id: row.user_id,
       username: row.username,
+      nome_exibicao: row.nome_exibicao || '',
       content: row.content,
       tipo: row.tipo || 'texto',
       sticker_id: row.sticker_id,
@@ -60,6 +61,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
         ? {
             id: row.reply_to_id,
             username: row.reply_username,
+            nome_exibicao: row.reply_nome_exibicao || '',
             trecho: row.reply_tipo === 'figurinha'
               ? 'Figurinha'
               : row.reply_tipo === 'audio'
