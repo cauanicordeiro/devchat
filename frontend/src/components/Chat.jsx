@@ -72,7 +72,7 @@ function AudioPlayer({ url, duracao }) {
   );
 }
 
-export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onReact, onUploadAudio, onTypingChange }) {
+export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onReact, onUploadAudio, onTypingChange, onVerPerfil }) {
   const [draft, setDraft] = useState('');
   const [respondendo, setRespondendo] = useState(null);
   const [painel, setPainel] = useState(null); // 'emoji' | 'figurinhas' | null
@@ -275,7 +275,14 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
             >
               {!agrupada && (
                 <header>
-                  <strong>{message.username}</strong>
+                  <button
+                    type="button"
+                    className="autor-botao"
+                    onClick={(e) => { e.stopPropagation(); onVerPerfil?.(message.username); }}
+                    aria-label={`Ver perfil de ${message.username}`}
+                  >
+                    <strong>{message.username}</strong>
+                  </button>
                   <time>{formatTime(message.created_at)}</time>
                 </header>
               )}
