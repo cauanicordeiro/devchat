@@ -1021,6 +1021,11 @@ input:focus {
   padding-right: 1.6rem;
 }
 .perfil-desde { color: var(--text-muted); font-size: 0.82rem; }
+.perfil-arroba {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
 .perfil-bio { line-height: 1.5; margin-bottom: 0.9rem; white-space: pre-wrap; }
 .perfil-vazio { color: var(--text-muted); }
 

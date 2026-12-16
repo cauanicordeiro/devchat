@@ -20,7 +20,7 @@ export default function Perfil({ username, currentUser, onClose }) {
   const [erro, setErro] = useState('');
   const [editando, setEditando] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [form, setForm] = useState({ bio: '', stacks: '', linkedin: '', avatar_emoji: '' });
+  const [form, setForm] = useState({ nome_exibicao: '', bio: '', stacks: '', linkedin: '', avatar_emoji: '' });
 
   const meuPerfil = currentUser && username === currentUser.username;
 
@@ -31,6 +31,7 @@ export default function Perfil({ username, currentUser, onClose }) {
         if (!ativo) return;
         setPerfil(data);
         setForm({
+          nome_exibicao: data.nome_exibicao || '',
           bio: data.bio || '',
           stacks: (data.stacks || []).join(', '),
           linkedin: data.linkedin || '',
@@ -69,7 +70,8 @@ export default function Perfil({ username, currentUser, onClose }) {
                 {perfil.avatar_emoji || iniciais(perfil.username)}
               </span>
               <div>
-                <h2>@{perfil.username}</h2>
+                <h2>{perfil.nome_exibicao || `@${perfil.username}`}</h2>
+                {perfil.nome_exibicao && <p className="perfil-arroba">@{perfil.username}</p>}
                 <p className="perfil-desde">na comunidade desde {desde(perfil.created_at)}</p>
               </div>
             </div>
@@ -99,6 +101,15 @@ export default function Perfil({ username, currentUser, onClose }) {
 
             {editando && (
               <form className="perfil-form" onSubmit={salvar}>
+                <label>
+                  Nome de exibição
+                  <input
+                    value={form.nome_exibicao}
+                    onChange={(e) => setForm((f) => ({ ...f, nome_exibicao: e.target.value }))}
+                    maxLength={40}
+                    placeholder="Como você quer aparecer no chat"
+                  />
+                </label>
                 <label>
                   Avatar
                   <span className="avatar-opcoes">

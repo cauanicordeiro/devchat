@@ -281,14 +281,14 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
                     onClick={(e) => { e.stopPropagation(); onVerPerfil?.(message.username); }}
                     aria-label={`Ver perfil de ${message.username}`}
                   >
-                    <strong>{message.username}</strong>
+                    <strong>{message.nome_exibicao || message.username}</strong>
                   </button>
                   <time>{formatTime(message.created_at)}</time>
                 </header>
               )}
               {message.reply_to && (
                 <button type="button" className="citacao" onClick={(e) => { e.stopPropagation(); irParaMensagem(message.reply_to.id); }}>
-                  <strong>{message.reply_to.username}</strong>
+                  <strong>{message.reply_to.nome_exibicao || message.reply_to.username}</strong>
                   <span>{message.reply_to.trecho}</span>
                 </button>
               )}
@@ -354,7 +354,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
       {respondendo && (
         <div className="respondendo-barra">
           <span>
-            Respondendo a <strong>{respondendo.username}</strong>:{' '}
+            Respondendo a <strong>{respondendo.nome_exibicao || respondendo.username}</strong>:{' '}
             {respondendo.tipo === 'figurinha' ? 'Figurinha' : respondendo.tipo === 'audio' ? 'Mensagem de voz' : String(respondendo.content || '').slice(0, 60)}
           </span>
           <button type="button" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta">✕</button>

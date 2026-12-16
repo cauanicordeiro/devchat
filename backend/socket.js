@@ -14,9 +14,9 @@ const UPLOADS_DIR = path.join(__dirname, 'uploads');
 // Monta a mensagem no formato que o frontend consome (com citação e reações)
 async function montarMensagem(id) {
   const row = await get(
-    `SELECT m.id, m.room_id, m.user_id, u.username, m.content, m.tipo,
+    `SELECT m.id, m.room_id, m.user_id, u.username, u.nome_exibicao, m.content, m.tipo,
             m.sticker_id, m.audio_url, m.audio_duracao, m.reply_to_id, m.created_at,
-            ru.username AS reply_username, rm.content AS reply_content, rm.tipo AS reply_tipo
+            ru.username AS reply_username, ru.nome_exibicao AS reply_nome_exibicao, rm.content AS reply_content, rm.tipo AS reply_tipo
      FROM messages m
      JOIN users u ON u.id = m.user_id
      LEFT JOIN messages rm ON rm.id = m.reply_to_id
@@ -34,6 +34,7 @@ async function montarMensagem(id) {
     room_id: row.room_id,
     user_id: row.user_id,
     username: row.username,
+    nome_exibicao: row.nome_exibicao || '',
     content: row.content,
     tipo: row.tipo || 'texto',
     sticker_id: row.sticker_id,
@@ -44,6 +45,7 @@ async function montarMensagem(id) {
       ? {
           id: row.reply_to_id,
           username: row.reply_username,
+          nome_exibicao: row.reply_nome_exibicao || '',
           trecho: row.reply_tipo === 'figurinha'
             ? 'Figurinha'
             : row.reply_tipo === 'audio'
@@ -91,13 +93,22 @@ function roomKey(roomId) {
 function onlineUsers(roomId) {
   const users = presence.get(roomId);
   if (!users) return [];
-  return [...users.entries()].map(([id, info]) => ({ id, username: info.username }));
+  return [...users.entries()].map(([id, info]) => ({ id, username: info.username, nome_exibicao: info.nome_exibicao || '' }));
 }
 
 function addPresence(roomId, user, socketId) {
   if (!presence.has(roomId)) presence.set(roomId, new Map());
   const users = presence.get(roomId);
-  if (!users.has(user.id)) users.set(user.id, { username: user.username, sockets: new Set() });
+  if (!users.has(user.id)) {
+    users.set(user.id, { username: user.username, nome_exibicao: '', sockets: new Set() });
+    // Nome de exibição vem do banco (o token só carrega username)
+    get('SELECT nome_exibicao FROM users WHERE id = ?', [user.id])
+      .then((row) => {
+        const info = users.get(user.id);
+        if (info && row) info.nome_exibicao = row.nome_exibicao || '';
+      })
+      .catch(() => {});
+  }
   users.get(user.id).sockets.add(socketId);
 }
 

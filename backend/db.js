@@ -69,6 +69,7 @@ function initializeDatabase() {
       ['stacks', "TEXT NOT NULL DEFAULT ''"],
       ['linkedin', "TEXT NOT NULL DEFAULT ''"],
       ['avatar_emoji', "TEXT NOT NULL DEFAULT ''"],
+      ['nome_exibicao', "TEXT NOT NULL DEFAULT ''"],
     ];
     db.all('PRAGMA table_info(users)', (err, colunas) => {
       const existentes = new Set(err ? [] : colunas.map((c) => c.name));

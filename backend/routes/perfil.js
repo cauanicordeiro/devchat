@@ -33,6 +33,7 @@ function perfilPublico(row) {
   return {
     id: row.id,
     username: row.username,
+    nome_exibicao: row.nome_exibicao || '',
     bio: row.bio || '',
     stacks: (row.stacks || '').split(',').map((s) => s.trim()).filter(Boolean),
     linkedin: row.linkedin || '',
@@ -45,7 +46,7 @@ function perfilPublico(row) {
 router.get('/:username', requireAuth, async (req, res) => {
   try {
     const row = await get(
-      'SELECT id, username, bio, stacks, linkedin, avatar_emoji, created_at FROM users WHERE username = ?',
+      'SELECT id, username, nome_exibicao, bio, stacks, linkedin, avatar_emoji, created_at FROM users WHERE username = ?',
       [req.params.username],
     );
     if (!row) {
@@ -60,6 +61,7 @@ router.get('/:username', requireAuth, async (req, res) => {
 
 // PUT /perfil - atualiza o próprio perfil
 router.put('/', requireAuth, async (req, res) => {
+  const nomeExibicao = String(req.body?.nome_exibicao || '').replace(/\s+/g, ' ').trim().slice(0, 40);
   const bio = String(req.body?.bio || '').trim().slice(0, 240);
   const stacks = limparStacks(req.body?.stacks);
   const linkedin = linkedinValido(req.body?.linkedin);
@@ -74,11 +76,11 @@ router.put('/', requireAuth, async (req, res) => {
 
   try {
     await run(
-      'UPDATE users SET bio = ?, stacks = ?, linkedin = ?, avatar_emoji = ? WHERE id = ?',
-      [bio, stacks, linkedin, avatar, req.user.id],
+      'UPDATE users SET nome_exibicao = ?, bio = ?, stacks = ?, linkedin = ?, avatar_emoji = ? WHERE id = ?',
+      [nomeExibicao, bio, stacks, linkedin, avatar, req.user.id],
     );
     const row = await get(
-      'SELECT id, username, bio, stacks, linkedin, avatar_emoji, created_at FROM users WHERE id = ?',
+      'SELECT id, username, nome_exibicao, bio, stacks, linkedin, avatar_emoji, created_at FROM users WHERE id = ?',
       [req.user.id],
     );
     return res.json(perfilPublico(row));
