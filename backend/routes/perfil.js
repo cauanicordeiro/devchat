@@ -59,10 +59,15 @@ router.get('/:username', requireAuth, async (req, res) => {
   }
 });
 
+// Caracteres de controle e de direção de texto só servem para disfarçar texto.
+function limparTexto(texto) {
+  return texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '');
+}
+
 // PUT /perfil - atualiza o próprio perfil
 router.put('/', requireAuth, async (req, res) => {
-  const nomeExibicao = String(req.body?.nome_exibicao || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-  const bio = String(req.body?.bio || '').trim().slice(0, 240);
+  const nomeExibicao = limparTexto(String(req.body?.nome_exibicao || '')).replace(/\s+/g, ' ').trim().slice(0, 40);
+  const bio = limparTexto(String(req.body?.bio || '')).trim().slice(0, 240);
   const stacks = limparStacks(req.body?.stacks);
   const linkedin = linkedinValido(req.body?.linkedin);
   const avatar = String(req.body?.avatar_emoji || '').trim();
@@ -75,6 +80,17 @@ router.put('/', requireAuth, async (req, res) => {
   }
 
   try {
+    // Nome de exibição não pode copiar o @ de outra pessoa (impersonação).
+    if (nomeExibicao) {
+      const dono = await get(
+        'SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id != ?',
+        [nomeExibicao, req.user.id],
+      );
+      if (dono) {
+        return res.status(400).json({ error: 'Esse nome de exibição é o @ de outra pessoa. Escolhe outro.' });
+      }
+    }
+
     await run(
       'UPDATE users SET nome_exibicao = ?, bio = ?, stacks = ?, linkedin = ?, avatar_emoji = ? WHERE id = ?',
       [nomeExibicao, bio, stacks, linkedin, avatar, req.user.id],

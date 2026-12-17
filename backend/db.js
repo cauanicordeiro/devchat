@@ -30,6 +30,8 @@ const DEFAULT_ROOMS = [
 
 function initializeDatabase() {
   db.serialize(() => {
+    // Chaves estrangeiras ligadas: nada de mensagem/reação órfã no banco.
+    db.run('PRAGMA foreign_keys = ON');
     db.run(`
       CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -136,6 +138,30 @@ function initializeDatabase() {
       )
     `);
     db.run('CREATE INDEX IF NOT EXISTS idx_push_user ON push_subscriptions(user_id)');
+
+    // Áudio: cada upload tem dono (só o dono pode enviar o arquivo no chat)
+    db.run(`
+      CREATE TABLE IF NOT EXISTS audio_uploads (
+        arquivo TEXT PRIMARY KEY,
+        user_id INTEGER NOT NULL,
+        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      )
+    `);
+
+    // Salas ganham criador (teto por pessoa além do teto global)
+    db.all('PRAGMA table_info(rooms)', (err, colunas) => {
+      const existentes = new Set(err ? [] : colunas.map((c) => c.name));
+      if (!existentes.has('created_by')) {
+        db.run('ALTER TABLE rooms ADD COLUMN created_by INTEGER');
+      }
+    });
+
+    // Username único sem diferenciar caixa (se já houver duplicado antigo,
+    // o índice não entra e o cadastro continua barrando via COLLATE NOCASE)
+    db.run('CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_nocase ON users(username COLLATE NOCASE)', (err) => {
+      if (err) console.warn('Índice NOCASE de username não criado:', err.message);
+    });
 
     function semearSalas() {
       // Seed das salas temáticas (idempotente)

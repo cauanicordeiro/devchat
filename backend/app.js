@@ -29,15 +29,11 @@ function createApp() {
   // Blindagem: freio contra força bruta e cadastro em massa
   const rateLimit = require('express-rate-limit');
 
-  // Atrás do proxy da hospedagem, req.ip pode ser o IP do proxy para todo mundo.
-  // A chave usa o primeiro IP do X-Forwarded-For (o cliente real), para o freio
-  // ser por pessoa — não um balde único que bloqueia a comunidade inteira.
+  // Com "trust proxy" ligado, req.ip já é o IP real do cliente atrás do
+  // proxy da hospedagem. Ler o X-Forwarded-For na mão (primeiro IP da lista)
+  // deixaria o cliente forjar o próprio IP e furar todos os freios.
   const { ipKeyGenerator } = rateLimit;
-  const ipDoCliente = (req) => {
-    const xff = req.headers['x-forwarded-for'];
-    const ip = (typeof xff === 'string' && xff.length > 0) ? xff.split(',')[0].trim() : req.ip;
-    return ipKeyGenerator(ip);
-  };
+  const ipDoCliente = (req) => ipKeyGenerator(req.ip);
   const loginLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 10,
@@ -101,6 +97,20 @@ function createApp() {
   app.use('/audio', require('./routes/audio'));
   app.use('/perfil', require('./routes/perfil'));
   app.use('/push', require('./routes/push'));
+
+  // Rota inexistente e erros inesperados respondem JSON limpo,
+  // sem vazar stack nem HTML padrão do Express.
+  app.use((req, res) => res.status(404).json({ error: 'Rota não encontrada' }));
+  app.use((err, req, res, next) => {
+    if (err?.type === 'entity.too.large') {
+      return res.status(413).json({ error: 'Conteúdo muito grande' });
+    }
+    if (err instanceof SyntaxError && err.status === 400) {
+      return res.status(400).json({ error: 'JSON inválido' });
+    }
+    console.error('Erro não tratado:', err.message);
+    return res.status(500).json({ error: 'Erro interno do servidor' });
+  });
 
   return app;
 }

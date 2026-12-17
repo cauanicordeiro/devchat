@@ -186,6 +186,26 @@ test('payload: figurinha e áudio viram texto curto, sem conteúdo inventado', (
   assert.equal(audio.corpo, 'ana: enviou um áudio');
 });
 
+test('payload: nome de exibição aparece no push e o e-mail continua fora', () => {
+  const comNome = push.montarPayload(
+    {
+      room_id: 1,
+      username: 'autora@exemplo.com',
+      nome_exibicao: 'Cauani',
+      tipo: 'texto',
+      content: 'oi',
+    },
+    'geral',
+  );
+  assert.equal(comNome.corpo, 'Cauani: oi');
+
+  const semNome = push.montarPayload(
+    { room_id: 1, username: 'autora@exemplo.com', nome_exibicao: '', tipo: 'texto', content: 'oi' },
+    'geral',
+  );
+  assert.equal(semNome.corpo, 'autora: oi');
+});
+
 test('assinatura morta (410) é apagada e não tenta de novo', async () => {
   const sumida = await criarUsuario('push-sumida');
   const assinatura = assinaturaFalsa('https://updates.push.services.mozilla.com/wpush/v2/sumida');

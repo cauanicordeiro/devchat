@@ -229,7 +229,9 @@ test('recursos novos: resposta citada, figurinha, reação e áudio', async () =
     assert.ok(reacaoRuim.error);
 
     // Áudio: upload pequeno válido vira mensagem; tipo errado é recusado
+    // (bytes com a assinatura real do WebM/EBML, como o navegador envia)
     const audioBytes = Buffer.alloc(2048, 7);
+    audioBytes.set([0x1a, 0x45, 0xdf, 0xa3], 0);
     const upload = await fetch(`${baseUrl}/audio`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${ana.token}`, 'Content-Type': 'audio/webm' },

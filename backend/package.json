@@ -22,7 +22,7 @@
   "scripts": {
     "dev": "node --watch server.js",
     "start": "node server.js",
-    "test": "node --test test/chat.test.js test/push.test.js"
+    "test": "node --test test/chat.test.js test/push.test.js test/seguranca.test.js"
   },
   "version": "1.0.0"
 }
