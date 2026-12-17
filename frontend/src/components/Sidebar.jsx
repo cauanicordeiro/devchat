@@ -123,10 +123,10 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
             type="button"
             className="online-user online-user-botao"
             onClick={() => { setMenuAberto(false); onVerPerfil?.(user.username); }}
-            aria-label={`Ver perfil de ${user.username}`}
+            aria-label={`Ver perfil de ${user.nome_exibicao || user.username}`}
           >
             <span className="presence-dot" />
-            <span>{user.nome_exibicao || user.username}</span>
+            <span>{user.nome_exibicao || String(user.username || '').split('@')[0]}</span>
             {user.id === currentUser.id && <span className="you-badge">você</span>}
           </button>
         ))}
@@ -138,8 +138,12 @@ export default function Sidebar({ rooms, activeRoomId, onSelectRoom, onCreateRoo
           className="current-user current-user-botao"
           onClick={() => { setMenuAberto(false); onVerPerfil?.(currentUser.username); }}
           aria-label="Ver meu perfil"
+          title={`@${currentUser.username}`}
         >
-          @{currentUser.username}
+          <span className="current-user-nome">
+            {currentUser.nome_exibicao || String(currentUser.username || '').split('@')[0]}
+          </span>
+          <span className="current-user-arroba">@{currentUser.username}</span>
         </button>
         <button className="btn-ghost" onClick={onLogout}>Sair</button>
       </footer>
