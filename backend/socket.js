@@ -115,9 +115,36 @@ function removePresence(roomId, user, socketId) {
   if (users.size === 0) presence.delete(roomId);
 }
 
+const MAX_CONEXOES_POR_USUARIO = 5;
+
+// Freio por pessoa (não por conexão): abrir várias abas não multiplica
+// o teto de mensagens, reações nem entradas em sala.
+const janelasPorUsuario = new Map();
+
+function dentroDoLimite(userId, chave, limite, janelaMs) {
+  const agora = Date.now();
+  if (!janelasPorUsuario.has(userId)) janelasPorUsuario.set(userId, new Map());
+  const janelas = janelasPorUsuario.get(userId);
+  const lista = (janelas.get(chave) || []).filter((t) => agora - t < janelaMs);
+  if (lista.length >= limite) {
+    janelas.set(chave, lista);
+    return false;
+  }
+  lista.push(agora);
+  janelas.set(chave, lista);
+  return true;
+}
+
+// Caracteres de controle e de direção de texto só servem para disfarçar
+// texto (spoofing visual); saem na entrada.
+function limparTexto(texto) {
+  return texto.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '');
+}
+
 function setupSocket(httpServer, corsOrigin) {
   const io = new Server(httpServer, {
     cors: { origin: corsOrigin, credentials: true },
+    maxHttpBufferSize: 100 * 1024, // payloads do chat são pequenos
   });
 
   // Autenticação no handshake: o cliente envia o JWT em socket.handshake.auth.token
@@ -125,10 +152,15 @@ function setupSocket(httpServer, corsOrigin) {
     const token = socket.handshake.auth && socket.handshake.auth.token;
     if (!token) return next(new Error('Token não fornecido'));
     try {
-      socket.user = verifyToken(token);
-      // Nome de exibição vem do banco (o token só carrega username)
-      const row = await get('SELECT nome_exibicao FROM users WHERE id = ?', [socket.user.id]).catch(() => null);
-      socket.user.nome_exibicao = row?.nome_exibicao || '';
+      const payload = verifyToken(token);
+      // O usuário precisa existir (token de conta apagada não entra) e o
+      // nome de exibição vem do banco (o token só carrega username).
+      const row = await get('SELECT id, username, nome_exibicao FROM users WHERE id = ?', [payload.id]);
+      if (!row) return next(new Error('Token inválido ou expirado'));
+      if ((connectedUsers.get(row.id)?.size || 0) >= MAX_CONEXOES_POR_USUARIO) {
+        return next(new Error('Muitas conexões abertas nesta conta'));
+      }
+      socket.user = { id: row.id, username: row.username, nome_exibicao: row.nome_exibicao || '' };
       return next();
     } catch {
       return next(new Error('Token inválido ou expirado'));
@@ -154,6 +186,10 @@ function setupSocket(httpServer, corsOrigin) {
 
     // room:join { roomId } -> entra na sala e recebe a presença atual
     socket.on('room:join', async ({ roomId } = {}, ack) => {
+      if (!dentroDoLimite(user.id, 'join', 10, 10000)) {
+        if (ack) ack({ error: 'Calma aí: muitas trocas de sala em pouco tempo.' });
+        return;
+      }
       const id = Number(roomId);
       if (!Number.isInteger(id)) {
         if (ack) ack({ error: 'Sala inválida' });
@@ -182,22 +218,19 @@ function setupSocket(httpServer, corsOrigin) {
     // room:leave -> sai da sala atual
     socket.on('room:leave', () => leaveCurrentRoom());
 
-    // Blindagem anti-flood: janela deslizante por conexão
-    const enviosRecentes = [];
+    // Blindagem anti-flood por pessoa: 5 mensagens a cada 5 segundos,
+    // somando todas as conexões da conta. Reincidência desconecta.
     let violacoesFlood = 0;
 
     // message:send { content, tipo, stickerId, audioUrl, audioDuracao, replyToId }
     // tipos: texto (padrão), figurinha (pacote fechado), audio (upload prévio)
     socket.on('message:send', async (payload = {}, ack) => {
-      const agora = Date.now();
-      while (enviosRecentes.length && agora - enviosRecentes[0] > 5000) enviosRecentes.shift();
-      if (enviosRecentes.length >= 5) {
+      if (!dentroDoLimite(user.id, 'mensagem', 5, 5000)) {
         violacoesFlood += 1;
         if (ack) ack({ error: 'Calma aí: muitas mensagens em pouco tempo. Aguarde alguns segundos.' });
         if (violacoesFlood >= 3) socket.disconnect(true);
         return;
       }
-      enviosRecentes.push(agora);
       if (currentRoomId === null) {
         if (ack) ack({ error: 'Entre em uma sala antes de enviar mensagens' });
         return;
@@ -210,7 +243,7 @@ function setupSocket(httpServer, corsOrigin) {
       let audioDuracao = null;
 
       if (tipo === 'texto') {
-        text = typeof payload.content === 'string' ? payload.content.trim() : '';
+        text = typeof payload.content === 'string' ? limparTexto(payload.content).trim() : '';
         if (!text) {
           if (ack) ack({ error: 'A mensagem não pode estar vazia' });
           return;
@@ -231,7 +264,12 @@ function setupSocket(httpServer, corsOrigin) {
         const arquivo = AUDIO_URL_RE.test(audioUrl)
           ? path.join(UPLOADS_DIR, path.basename(audioUrl))
           : null;
-        if (!arquivo || !fs.existsSync(arquivo) || audioDuracao < 1 || audioDuracao > 60) {
+        // Só o dono do upload pode enviar o arquivo: nada de repostar
+        // a voz de outra pessoa como se fosse sua.
+        const dono = arquivo
+          ? await get('SELECT user_id FROM audio_uploads WHERE arquivo = ?', [path.basename(audioUrl)]).catch(() => null)
+          : null;
+        if (!arquivo || !fs.existsSync(arquivo) || dono?.user_id !== user.id || audioDuracao < 1 || audioDuracao > 60) {
           if (ack) ack({ error: 'Áudio inválido' });
           return;
         }
@@ -279,6 +317,10 @@ function setupSocket(httpServer, corsOrigin) {
 
     // reaction:toggle { messageId, emoji } -> adiciona ou remove a reação
     socket.on('reaction:toggle', async ({ messageId, emoji } = {}, ack) => {
+      if (!dentroDoLimite(user.id, 'reacao', 15, 10000)) {
+        if (ack) ack({ error: 'Calma aí: muitas reações em pouco tempo.' });
+        return;
+      }
       if (currentRoomId === null) {
         if (ack) ack({ error: 'Entre em uma sala antes de reagir' });
         return;
@@ -327,6 +369,7 @@ function setupSocket(httpServer, corsOrigin) {
     // typing:start / typing:stop -> indicador "digitando..." para os outros da sala
     socket.on('typing:start', () => {
       if (currentRoomId === null) return;
+      if (!dentroDoLimite(user.id, 'typing', 1, 2000)) return;
       socket.to(roomKey(currentRoomId)).emit('typing:update', {
         roomId: currentRoomId,
         user: { id: user.id, username: user.username },

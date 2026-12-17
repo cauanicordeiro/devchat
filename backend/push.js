@@ -115,9 +115,16 @@ async function enviarParaUsuario(userId, payload) {
   return entregues;
 }
 
-// Nome curto para a tela de bloqueio: username pode ser um e-mail inteiro,
-// e notificação não é lugar de expor e-mail de ninguém.
-function nomeExibicao(username) {
+// Nome curto para a tela de bloqueio: o nome de exibição escolhido pela
+// pessoa vem primeiro. Sem ele, corta o username antes do @, porque
+// username pode ser um e-mail inteiro e notificação não é lugar de expor
+// e-mail de ninguém.
+function nomeExibicao(message) {
+  const exibicao = typeof message === 'object'
+    ? String(message?.nome_exibicao || '').trim()
+    : '';
+  if (exibicao) return exibicao.slice(0, 24);
+  const username = typeof message === 'object' ? message?.username : message;
   return String(username || 'alguém').split('@')[0].slice(0, 24);
 }
 
@@ -130,12 +137,30 @@ function trechoDaMensagem(message) {
 function montarPayload(message, salaSlug) {
   return {
     titulo: `DevChat #${salaSlug}`,
-    corpo: `${nomeExibicao(message.username)}: ${trechoDaMensagem(message)}`,
+    corpo: `${nomeExibicao(message)}: ${trechoDaMensagem(message)}`,
     url: `/?sala=${message.room_id}`,
     // Tag por sala: mensagens seguidas substituem a notificação anterior
     // em vez de empilhar dez banners na tela de bloqueio.
     tag: `devchat-sala-${message.room_id}`,
   };
+}
+
+// Pausa por sala e pessoa: conversa animada não vira metralhadora de
+// notificação (a tag já colapsa o banner; aqui economizamos o envio).
+const PAUSA_PUSH_MS = 90 * 1000;
+const ultimoPushPorSala = new Map();
+
+function podeNotificar(roomId, userId) {
+  const chave = `${roomId}:${userId}`;
+  const agora = Date.now();
+  if (ultimoPushPorSala.size > 10000) {
+    for (const [k, t] of ultimoPushPorSala) {
+      if (agora - t >= PAUSA_PUSH_MS) ultimoPushPorSala.delete(k);
+    }
+  }
+  if (agora - (ultimoPushPorSala.get(chave) || 0) < PAUSA_PUSH_MS) return false;
+  ultimoPushPorSala.set(chave, agora);
+  return true;
 }
 
 // Chamado pelo socket a cada mensagem nova. usuariosOnline é o conjunto de
@@ -148,7 +173,8 @@ async function notificarNovaMensagem(message, salaSlug, usuariosOnline) {
   );
   const offline = destinatarios
     .map((linha) => linha.user_id)
-    .filter((id) => !usuariosOnline.has(id));
+    .filter((id) => !usuariosOnline.has(id))
+    .filter((id) => podeNotificar(message.room_id, id));
   await Promise.all(offline.map((id) => enviarParaUsuario(id, payload)));
   return offline.length;
 }
