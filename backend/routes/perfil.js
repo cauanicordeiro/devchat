@@ -2,6 +2,7 @@
 const express = require('express');
 const { get, run } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { handlePublico } = require('../handle');
 
 const router = express.Router();
 
@@ -32,7 +33,9 @@ function linkedinValido(valor) {
 function perfilPublico(row) {
   return {
     id: row.id,
-    username: row.username,
+    // Só o handle sai daqui: conta antiga com e-mail como username
+    // não expõe o e-mail no perfil.
+    username: handlePublico(row.username),
     nome_exibicao: row.nome_exibicao || '',
     bio: row.bio || '',
     stacks: (row.stacks || '').split(',').map((s) => s.trim()).filter(Boolean),
@@ -42,12 +45,20 @@ function perfilPublico(row) {
   };
 }
 
-// GET /perfil/:username - perfil público de um usuário
+// GET /perfil/:username - perfil público de um usuário.
+// Aceita o handle público; contas antigas com e-mail como username são
+// achadas pela parte antes do "@" (o e-mail inteiro nunca precisa circular).
 router.get('/:username', requireAuth, async (req, res) => {
   try {
+    const buscado = String(req.params.username || '');
+    const handle = handlePublico(buscado);
     const row = await get(
-      'SELECT id, username, nome_exibicao, bio, stacks, linkedin, avatar_emoji, created_at FROM users WHERE username = ?',
-      [req.params.username],
+      `SELECT id, username, nome_exibicao, bio, stacks, linkedin, avatar_emoji, created_at FROM users
+       WHERE username = ? COLLATE NOCASE
+          OR (instr(username, '@') > 0 AND substr(username, 1, instr(username, '@') - 1) = ? COLLATE NOCASE)
+       ORDER BY (username = ? COLLATE NOCASE) DESC, id ASC
+       LIMIT 1`,
+      [buscado, handle, buscado],
     );
     if (!row) {
       return res.status(404).json({ error: 'Usuário não encontrado' });
@@ -80,11 +91,15 @@ router.put('/', requireAuth, async (req, res) => {
   }
 
   try {
-    // Nome de exibição não pode copiar o @ de outra pessoa (impersonação).
+    // Nome de exibição não pode copiar o @ de outra pessoa (impersonação),
+    // nem o handle público de uma conta antiga cadastrada com e-mail.
     if (nomeExibicao) {
       const dono = await get(
-        'SELECT id FROM users WHERE username = ? COLLATE NOCASE AND id != ?',
-        [nomeExibicao, req.user.id],
+        `SELECT id FROM users
+         WHERE id != ?
+           AND (username = ? COLLATE NOCASE
+             OR (instr(username, '@') > 0 AND substr(username, 1, instr(username, '@') - 1) = ? COLLATE NOCASE))`,
+        [req.user.id, nomeExibicao, nomeExibicao],
       );
       if (dono) {
         return res.status(400).json({ error: 'Esse nome de exibição é o @ de outra pessoa. Escolhe outro.' });

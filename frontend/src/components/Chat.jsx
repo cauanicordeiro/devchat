@@ -1,6 +1,7 @@
 // components/Chat.jsx - Mensagens, citações, reações, figurinhas, áudio e composer
 import { useEffect, useRef, useState } from 'react';
 import api from '../services/api';
+import { handlePublico } from '../services/handle';
 import { FIGURINHAS, EMOJIS, EMOJIS_REACAO, figurinhaPorId } from '../figurinhas';
 
 const LIMITE_MENSAGEM = 1000;
@@ -279,16 +280,16 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
                     type="button"
                     className="autor-botao"
                     onClick={(e) => { e.stopPropagation(); onVerPerfil?.(message.username); }}
-                    aria-label={`Ver perfil de ${message.username}`}
+                    aria-label={`Ver perfil de ${message.nome_exibicao || handlePublico(message.username)}`}
                   >
-                    <strong>{message.nome_exibicao || message.username}</strong>
+                    <strong>{message.nome_exibicao || handlePublico(message.username)}</strong>
                   </button>
                   <time>{formatTime(message.created_at)}</time>
                 </header>
               )}
               {message.reply_to && (
                 <button type="button" className="citacao" onClick={(e) => { e.stopPropagation(); irParaMensagem(message.reply_to.id); }}>
-                  <strong>{message.reply_to.nome_exibicao || message.reply_to.username}</strong>
+                  <strong>{message.reply_to.nome_exibicao || handlePublico(message.reply_to.username)}</strong>
                   <span>{message.reply_to.trecho}</span>
                 </button>
               )}
@@ -354,7 +355,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
       {respondendo && (
         <div className="respondendo-barra">
           <span>
-            Respondendo a <strong>{respondendo.nome_exibicao || respondendo.username}</strong>:{' '}
+            Respondendo a <strong>{respondendo.nome_exibicao || handlePublico(respondendo.username)}</strong>:{' '}
             {respondendo.tipo === 'figurinha' ? 'Figurinha' : respondendo.tipo === 'audio' ? 'Mensagem de voz' : String(respondendo.content || '').slice(0, 60)}
           </span>
           <button type="button" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta">✕</button>

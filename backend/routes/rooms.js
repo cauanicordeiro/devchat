@@ -2,6 +2,7 @@
 const express = require('express');
 const { get, all, run } = require('../db');
 const { requireAuth } = require('../middleware/auth');
+const { handlePublico } = require('../handle');
 
 const router = express.Router();
 
@@ -49,7 +50,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
       id: row.id,
       room_id: row.room_id,
       user_id: row.user_id,
-      username: row.username,
+      username: handlePublico(row.username),
       nome_exibicao: row.nome_exibicao || '',
       content: row.content,
       tipo: row.tipo || 'texto',
@@ -60,7 +61,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
       reply_to: row.reply_to_id
         ? {
             id: row.reply_to_id,
-            username: row.reply_username,
+            username: handlePublico(row.reply_username),
             nome_exibicao: row.reply_nome_exibicao || '',
             trecho: row.reply_tipo === 'figurinha'
               ? 'Figurinha'

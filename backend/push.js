@@ -10,6 +10,7 @@
 // - Assinatura morta (404/410 do serviço de push) é apagada na hora.
 const webpush = require('web-push');
 const { get, run, all } = require('./db');
+const { handlePublico } = require('./handle');
 
 // O "subject" do VAPID identifica o remetente para os serviços de push.
 // Usamos a URL pública do app (não expõe e-mail pessoal de ninguém).
@@ -125,7 +126,7 @@ function nomeExibicao(message) {
     : '';
   if (exibicao) return exibicao.slice(0, 24);
   const username = typeof message === 'object' ? message?.username : message;
-  return String(username || 'alguém').split('@')[0].slice(0, 24);
+  return handlePublico(username || 'alguém').slice(0, 24);
 }
 
 function trechoDaMensagem(message) {
@@ -150,33 +151,45 @@ function montarPayload(message, salaSlug) {
 const PAUSA_PUSH_MS = 90 * 1000;
 const ultimoPushPorSala = new Map();
 
-function podeNotificar(roomId, userId) {
-  const chave = `${roomId}:${userId}`;
+function emPausa(roomId, userId) {
   const agora = Date.now();
   if (ultimoPushPorSala.size > 10000) {
     for (const [k, t] of ultimoPushPorSala) {
       if (agora - t >= PAUSA_PUSH_MS) ultimoPushPorSala.delete(k);
     }
   }
-  if (agora - (ultimoPushPorSala.get(chave) || 0) < PAUSA_PUSH_MS) return false;
-  ultimoPushPorSala.set(chave, agora);
-  return true;
+  return agora - (ultimoPushPorSala.get(`${roomId}:${userId}`) || 0) < PAUSA_PUSH_MS;
+}
+
+function marcarPush(roomId, userId) {
+  ultimoPushPorSala.set(`${roomId}:${userId}`, Date.now());
 }
 
 // Chamado pelo socket a cada mensagem nova. usuariosOnline é o conjunto de
-// ids com pelo menos um socket conectado agora (quem está no app não recebe).
+// ids olhando o app agora (tela visível e sinal recente; quem está no app
+// não recebe push duplicado).
 async function notificarNovaMensagem(message, salaSlug, usuariosOnline) {
   const payload = montarPayload(message, salaSlug);
   const destinatarios = await all(
     'SELECT DISTINCT user_id FROM push_subscriptions WHERE user_id != ?',
     [message.user_id],
   );
-  const offline = destinatarios
+  const candidatos = destinatarios
     .map((linha) => linha.user_id)
     .filter((id) => !usuariosOnline.has(id))
-    .filter((id) => podeNotificar(message.room_id, id));
-  await Promise.all(offline.map((id) => enviarParaUsuario(id, payload)));
-  return offline.length;
+    .filter((id) => !emPausa(message.room_id, id));
+  // A pausa só começa quando o push sai de verdade: envio que falhou não
+  // pode silenciar a pessoa por 90s.
+  const resultados = await Promise.all(candidatos.map(async (id) => {
+    const entregues = await enviarParaUsuario(id, payload);
+    if (entregues > 0) marcarPush(message.room_id, id);
+    return entregues;
+  }));
+  const notificados = resultados.filter((n) => n > 0).length;
+  // Contagens apenas, sem ids nem endpoints: diagnóstico de "por que não
+  // chegou" direto no log, sem expor dado de ninguém.
+  console.log(`[push] sala ${message.room_id}: ${destinatarios.length} assinantes, ${notificados} notificados`);
+  return notificados;
 }
 
 module.exports = {

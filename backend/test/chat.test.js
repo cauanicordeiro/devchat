@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const { io: ioClient } = require('socket.io-client');
 const { createServer } = require('../app');
+const { run } = require('../db');
 
 let httpServer;
 let baseUrl;
@@ -82,6 +83,24 @@ test('auth: register cria usuário, login retorna token, duplicado é recusado',
   const logged = await postJson('/auth/login', { username: 'ana', password: '123456' });
   assert.equal(logged.status, 200);
   assert.ok(logged.data.token);
+});
+
+test('auth: e-mail não vira username e handle de conta antiga não pode ser recadastrado', async () => {
+  const comEmail = await postJson('/auth/register', { username: 'nova@exemplo.com', password: '123456' });
+  assert.equal(comEmail.status, 400);
+
+  // Conta antiga com e-mail como username: o handle dela fica reservado.
+  const legada = await postJson('/auth/register', { username: 'legada_chat', password: '123456' });
+  assert.equal(legada.status, 201);
+  await run("UPDATE users SET username = 'legada_chat@exemplo.com' WHERE id = ?", [legada.data.user.id]);
+
+  const colisao = await postJson('/auth/register', { username: 'legada_chat', password: '123456' });
+  assert.equal(colisao.status, 409);
+
+  // O login com o e-mail continua funcionando, mas a sessão traz só o handle.
+  const login = await postJson('/auth/login', { username: 'legada_chat@exemplo.com', password: '123456' });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.username, 'legada_chat');
 });
 
 test('rooms: lista salas semeadas e exige autenticação', async () => {

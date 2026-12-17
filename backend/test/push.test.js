@@ -7,6 +7,13 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const { createServer } = require('../app');
 const push = require('../push');
+const {
+  usuariosAtivos,
+  _registrarConexao,
+  _removerConexao,
+  _marcarVisibilidade,
+  _connectedUsers,
+} = require('../socket');
 
 let httpServer;
 let baseUrl;
@@ -130,7 +137,10 @@ test('desativar: só o dono remove a própria assinatura', async () => {
 });
 
 test('mensagem nova: push só para assinante offline, nunca para o autor', async () => {
-  const autora = await criarUsuario('autora@exemplo.com');
+  // A autora da mensagem abaixo é uma conta antiga com e-mail como
+  // username (o cadastro novo não aceita mais "@"); aqui ela só precisa
+  // existir para assinar o push.
+  const autora = await criarUsuario('autora-push');
   const leitora = await criarUsuario('push-leitora');
   await req('POST', '/push/assinar', {
     token: autora.token,
@@ -228,4 +238,45 @@ test('assinatura morta (410) é apagada e não tenta de novo', async () => {
   push._definirEnviador(async (assinaturaEnvio, payload) => {
     envios.push({ endpoint: assinaturaEnvio.endpoint, payload: JSON.parse(payload) });
   });
+});
+
+test('presença: socket oculto ou silencioso não segura o push', async () => {
+  const autora = await criarUsuario('autora-presenca');
+  const leitora = await criarUsuario('leitora-presenca');
+  await req('POST', '/push/assinar', {
+    token: leitora.token,
+    body: { subscription: assinaturaFalsa('https://fcm.googleapis.com/fcm/send/presenca') },
+  });
+  const paraLeitora = () => envios.filter(
+    (e) => e.endpoint === 'https://fcm.googleapis.com/fcm/send/presenca',
+  );
+  const mensagem = {
+    room_id: 8,
+    user_id: autora.user.id,
+    username: 'autora-presenca',
+    tipo: 'texto',
+    content: 'Teste de presença',
+  };
+
+  // App aberto e visível: está ativa, push segurado
+  _registrarConexao(leitora.user.id, 'socket-teste');
+  assert.equal(usuariosAtivos().has(leitora.user.id), true);
+  envios = [];
+  await push.notificarNovaMensagem(mensagem, 'geral', usuariosAtivos());
+  assert.equal(paraLeitora().length, 0);
+
+  // Trocou de app (tela oculta) com o socket ainda vivo: recebe push
+  _marcarVisibilidade(leitora.user.id, 'socket-teste', false);
+  assert.equal(usuariosAtivos().has(leitora.user.id), false);
+  envios = [];
+  await push.notificarNovaMensagem(mensagem, 'geral', usuariosAtivos());
+  assert.equal(paraLeitora().length, 1);
+
+  // Visível de novo, mas sem sinal há mais de 45s (PWA suspenso): recebe
+  _marcarVisibilidade(leitora.user.id, 'socket-teste', true);
+  _connectedUsers.get(leitora.user.id).get('socket-teste').ultimoSinal = Date.now() - 60000;
+  assert.equal(usuariosAtivos().has(leitora.user.id), false);
+
+  _removerConexao(leitora.user.id, 'socket-teste');
+  assert.equal(usuariosAtivos().has(leitora.user.id), false);
 });

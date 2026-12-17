@@ -3,6 +3,7 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const { get, run } = require('../db');
 const { signToken } = require('../middleware/auth');
+const { handlePublico } = require('../handle');
 
 const router = express.Router();
 
@@ -37,8 +38,13 @@ router.post('/register', async (req, res) => {
     return res.status(400).json({ error: 'Usuário e senha são obrigatórios' });
   }
   const nome = username.trim();
-  if (!/^[a-zA-Z0-9_.@-]{3,30}$/.test(nome)) {
-    return res.status(400).json({ error: 'Usuário deve ter de 3 a 30 caracteres: letras, números, ponto, hífen ou @.' });
+  // Username aparece no perfil e nas mensagens: e-mail aqui vira e-mail
+  // público. Cadastro novo não aceita "@".
+  if (nome.includes('@')) {
+    return res.status(400).json({ error: 'Não use seu e-mail como usuário: esse nome aparece no seu perfil. Escolhe um nome sem @.' });
+  }
+  if (!/^[a-zA-Z0-9_.-]{3,30}$/.test(nome)) {
+    return res.status(400).json({ error: 'Usuário deve ter de 3 a 30 caracteres: letras, números, ponto ou hífen.' });
   }
   if (password.length < 6) {
     return res.status(400).json({ error: 'A senha precisa ter pelo menos 6 caracteres' });
@@ -46,7 +52,15 @@ router.post('/register', async (req, res) => {
 
   try {
     // Caixa não diferencia usuário: "Cauani" e "cauani" são a mesma conta.
-    const existing = await get('SELECT id FROM users WHERE username = ? COLLATE NOCASE', [nome]);
+    // O nome também não pode ser o handle público de uma conta antiga
+    // cadastrada com e-mail (ex.: "ana" x "ana@exemplo.com"): os dois
+    // apareceriam como @ana.
+    const existing = await get(
+      `SELECT id FROM users
+       WHERE username = ? COLLATE NOCASE
+          OR (instr(username, '@') > 0 AND substr(username, 1, instr(username, '@') - 1) = ? COLLATE NOCASE)`,
+      [nome, nome],
+    );
     if (existing) {
       return res.status(409).json({ error: 'Este usuário já existe' });
     }
@@ -86,7 +100,9 @@ router.post('/login', async (req, res) => {
     }
 
     falhasPorConta.delete(chaveConta);
-    const publicUser = { id: user.id, username: user.username, nome_exibicao: user.nome_exibicao || '' };
+    // Conta antiga pode ter e-mail como username: o login aceita o
+    // e-mail, mas a sessão só carrega o handle público.
+    const publicUser = { id: user.id, username: handlePublico(user.username), nome_exibicao: user.nome_exibicao || '' };
     return res.json({ token: signToken(publicUser), user: publicUser });
   } catch (err) {
     console.error('Erro no login:', err.message);

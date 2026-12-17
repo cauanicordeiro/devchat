@@ -1,6 +1,7 @@
 // components/Perfil.jsx - Tela de perfil: bio, stacks, LinkedIn e avatar
 import { useEffect, useState } from 'react';
 import api from '../services/api';
+import { handlePublico } from '../services/handle';
 
 const AVATARES = ['🦊', '🐱', '🐶', '🦉', '🐙', '🚀', '⚡', '🔥', '💻', '☕', '🌙', '⭐', '🎧', '🐸', '🦄', '🤖'];
 
@@ -22,7 +23,11 @@ export default function Perfil({ username, currentUser, onClose, onSalvo }) {
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState({ nome_exibicao: '', bio: '', stacks: '', linkedin: '', avatar_emoji: '' });
 
-  const meuPerfil = currentUser && username === currentUser.username;
+  // Compara pelo id quando o perfil já carregou: sessão antiga pode
+  // guardar o e-mail inteiro enquanto o perfil já vem com o handle.
+  const meuPerfil = Boolean(currentUser && (perfil
+    ? perfil.id === currentUser.id
+    : handlePublico(username) === handlePublico(currentUser.username)));
 
   useEffect(() => {
     let ativo = true;
@@ -59,7 +64,7 @@ export default function Perfil({ username, currentUser, onClose, onSalvo }) {
   }
 
   return (
-    <div className="perfil-overlay" role="dialog" aria-modal="true" aria-label={`Perfil de ${username}`} onClick={onClose}>
+    <div className="perfil-overlay" role="dialog" aria-modal="true" aria-label={`Perfil de ${handlePublico(username)}`} onClick={onClose}>
       <div className="perfil-card" onClick={(e) => e.stopPropagation()}>
         <button type="button" className="perfil-fechar" onClick={onClose} aria-label="Fechar perfil">✕</button>
         {!perfil && !erro && <p className="empty-state">Carregando perfil...</p>}
@@ -71,8 +76,8 @@ export default function Perfil({ username, currentUser, onClose, onSalvo }) {
                 {perfil.avatar_emoji || iniciais(perfil.username)}
               </span>
               <div>
-                <h2>{perfil.nome_exibicao || `@${perfil.username}`}</h2>
-                {perfil.nome_exibicao && <p className="perfil-arroba">@{perfil.username}</p>}
+                <h2>{perfil.nome_exibicao || `@${handlePublico(perfil.username)}`}</h2>
+                {perfil.nome_exibicao && <p className="perfil-arroba">@{handlePublico(perfil.username)}</p>}
                 <p className="perfil-desde">na comunidade desde {desde(perfil.created_at)}</p>
               </div>
             </div>

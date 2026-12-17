@@ -87,8 +87,9 @@ export default function App() {
     setSession({ token, user });
   }, []);
 
-  // Sessões antigas guardaram o usuário sem nome de exibição: busca o perfil
-  // uma vez ao abrir e atualiza a sessão, sem pedir login de novo.
+  // Sessões antigas guardaram o usuário sem nome de exibição (e algumas
+  // com o e-mail inteiro como username): busca o perfil uma vez ao abrir
+  // e atualiza a sessão com nome e handle público, sem pedir login de novo.
   const usernameSessao = session?.user?.username;
   useEffect(() => {
     if (!usernameSessao) return undefined;
@@ -98,8 +99,9 @@ export default function App() {
         if (!ativo) return;
         setSession((atual) => {
           if (!atual || atual.user.username !== usernameSessao) return atual;
-          if ((atual.user.nome_exibicao || '') === (data.nome_exibicao || '')) return atual;
-          const user = { ...atual.user, nome_exibicao: data.nome_exibicao || '' };
+          if ((atual.user.nome_exibicao || '') === (data.nome_exibicao || '')
+            && atual.user.username === data.username) return atual;
+          const user = { ...atual.user, username: data.username, nome_exibicao: data.nome_exibicao || '' };
           localStorage.setItem('devchat:user', JSON.stringify(user));
           return { ...atual, user };
         });
@@ -110,8 +112,8 @@ export default function App() {
 
   const handlePerfilSalvo = useCallback((perfil) => {
     setSession((atual) => {
-      if (!atual || atual.user.username !== perfil.username) return atual;
-      const user = { ...atual.user, nome_exibicao: perfil.nome_exibicao || '' };
+      if (!atual || atual.user.id !== perfil.id) return atual;
+      const user = { ...atual.user, username: perfil.username, nome_exibicao: perfil.nome_exibicao || '' };
       localStorage.setItem('devchat:user', JSON.stringify(user));
       return { ...atual, user };
     });

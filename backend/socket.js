@@ -6,6 +6,7 @@ const { get, run, all } = require('./db');
 const { verifyToken } = require('./middleware/auth');
 const { FIGURINHAS, EMOJIS_REACAO } = require('./constantes');
 const { notificarNovaMensagem } = require('./push');
+const { handlePublico } = require('./handle');
 
 const MAX_MESSAGE_LENGTH = 1000;
 const AUDIO_URL_RE = /^\/audio\/[a-f0-9]{32}\.(webm|mp4|ogg|m4a|mp3)$/;
@@ -33,7 +34,7 @@ async function montarMensagem(id) {
     id: row.id,
     room_id: row.room_id,
     user_id: row.user_id,
-    username: row.username,
+    username: handlePublico(row.username),
     nome_exibicao: row.nome_exibicao || '',
     content: row.content,
     tipo: row.tipo || 'texto',
@@ -44,7 +45,7 @@ async function montarMensagem(id) {
     reply_to: row.reply_to_id
       ? {
           id: row.reply_to_id,
-          username: row.reply_username,
+          username: handlePublico(row.reply_username),
           nome_exibicao: row.reply_nome_exibicao || '',
           trecho: row.reply_tipo === 'figurinha'
             ? 'Figurinha'
@@ -70,13 +71,19 @@ function agruparReacoes(linhas) {
 // Um usuário pode ter várias abas abertas; ele só sai da lista quando a última fecha.
 const presence = new Map();
 
-// Conexões globais: userId -> Set<socketId> (independente da sala).
-// É o que decide quem está "no app" e não precisa de push.
+// Conexões globais: userId -> Map<socketId, { visivel, ultimoSinal }>
+// (independente da sala). É o que decide quem está "no app" e não precisa
+// de push. Socket conectado não basta: no iPhone, o PWA em segundo plano
+// pode manter o socket vivo por um tempo mesmo sem ninguém olhando, e aí
+// o push era segurado à toa. Por isso cada conexão informa se a tela está
+// visível e manda um pulso periódico enquanto está; só conta como "no app"
+// quem está visível e com sinal recente.
 const connectedUsers = new Map();
+const SINAL_RECENTE_MS = 45 * 1000;
 
 function registrarConexao(userId, socketId) {
-  if (!connectedUsers.has(userId)) connectedUsers.set(userId, new Set());
-  connectedUsers.get(userId).add(socketId);
+  if (!connectedUsers.has(userId)) connectedUsers.set(userId, new Map());
+  connectedUsers.get(userId).set(socketId, { visivel: true, ultimoSinal: Date.now() });
 }
 
 function removerConexao(userId, socketId) {
@@ -84,6 +91,36 @@ function removerConexao(userId, socketId) {
   if (!sockets) return;
   sockets.delete(socketId);
   if (sockets.size === 0) connectedUsers.delete(userId);
+}
+
+function marcarVisibilidade(userId, socketId, visivel) {
+  const info = connectedUsers.get(userId)?.get(socketId);
+  if (!info) return;
+  info.visivel = visivel === true;
+  info.ultimoSinal = Date.now();
+}
+
+function marcarPulso(userId, socketId) {
+  const info = connectedUsers.get(userId)?.get(socketId);
+  if (!info) return;
+  info.visivel = true;
+  info.ultimoSinal = Date.now();
+}
+
+// Quem está de fato olhando o app agora: alguma conexão visível com sinal
+// recente. Conexão oculta ou silenciosa há mais de SINAL_RECENTE_MS conta
+// como fora do app e recebe push normalmente.
+function usuariosAtivos(agora = Date.now()) {
+  const ativos = new Set();
+  for (const [userId, sockets] of connectedUsers) {
+    for (const info of sockets.values()) {
+      if (info.visivel && agora - info.ultimoSinal < SINAL_RECENTE_MS) {
+        ativos.add(userId);
+        break;
+      }
+    }
+  }
+  return ativos;
 }
 
 function roomKey(roomId) {
@@ -100,7 +137,7 @@ function addPresence(roomId, user, socketId) {
   if (!presence.has(roomId)) presence.set(roomId, new Map());
   const users = presence.get(roomId);
   if (!users.has(user.id)) {
-    users.set(user.id, { username: user.username, nome_exibicao: user.nome_exibicao || '', sockets: new Set() });
+    users.set(user.id, { username: handlePublico(user.username), nome_exibicao: user.nome_exibicao || '', sockets: new Set() });
   } else if (user.nome_exibicao) {
     users.get(user.id).nome_exibicao = user.nome_exibicao;
   }
@@ -145,6 +182,10 @@ function setupSocket(httpServer, corsOrigin) {
   const io = new Server(httpServer, {
     cors: { origin: corsOrigin, credentials: true },
     maxHttpBufferSize: 100 * 1024, // payloads do chat são pequenos
+    // Socket morto (app fechado sem aviso) cai em ~15s em vez de ~45s:
+    // quem fechou o app volta a receber push sem esperar tanto.
+    pingInterval: 10000,
+    pingTimeout: 5000,
   });
 
   // Autenticação no handshake: o cliente envia o JWT em socket.handshake.auth.token
@@ -300,13 +341,13 @@ function setupSocket(httpServer, corsOrigin) {
         io.to(roomKey(currentRoomId)).emit('message:new', message);
         if (ack) ack({ ok: true, message });
 
-        // Push para quem assinou e está offline (não bloqueia o envio).
+        // Push para quem assinou e não está olhando o app (não bloqueia o envio).
         const salaId = currentRoomId;
         get('SELECT slug FROM rooms WHERE id = ?', [salaId])
           .then((sala) => notificarNovaMensagem(
             message,
             sala?.slug || 'geral',
-            new Set(connectedUsers.keys()),
+            usuariosAtivos(),
           ))
           .catch((err) => console.error('Erro ao notificar push:', err.message));
       } catch (err) {
@@ -372,7 +413,7 @@ function setupSocket(httpServer, corsOrigin) {
       if (!dentroDoLimite(user.id, 'typing', 1, 2000)) return;
       socket.to(roomKey(currentRoomId)).emit('typing:update', {
         roomId: currentRoomId,
-        user: { id: user.id, username: user.username },
+        user: { id: user.id, username: handlePublico(user.username) },
         typing: true,
       });
     });
@@ -381,9 +422,19 @@ function setupSocket(httpServer, corsOrigin) {
       if (currentRoomId === null) return;
       socket.to(roomKey(currentRoomId)).emit('typing:update', {
         roomId: currentRoomId,
-        user: { id: user.id, username: user.username },
+        user: { id: user.id, username: handlePublico(user.username) },
         typing: false,
       });
+    });
+
+    // O cliente avisa quando a tela some/aparece e manda pulso enquanto
+    // está visível. É isso que separa "socket vivo" de "pessoa no app".
+    socket.on('presenca:visibilidade', ({ visivel } = {}) => {
+      marcarVisibilidade(user.id, socket.id, visivel);
+    });
+
+    socket.on('presenca:pulso', () => {
+      marcarPulso(user.id, socket.id);
     });
 
     socket.on('disconnect', () => {
@@ -395,4 +446,15 @@ function setupSocket(httpServer, corsOrigin) {
   return io;
 }
 
-module.exports = { setupSocket, montarMensagem, agruparReacoes };
+module.exports = {
+  setupSocket,
+  montarMensagem,
+  agruparReacoes,
+  usuariosAtivos,
+  // Expostos para os testes de presença/push.
+  _registrarConexao: registrarConexao,
+  _removerConexao: removerConexao,
+  _marcarVisibilidade: marcarVisibilidade,
+  _marcarPulso: marcarPulso,
+  _connectedUsers: connectedUsers,
+};

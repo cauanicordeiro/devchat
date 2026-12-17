@@ -54,6 +54,9 @@ export default function Auth({ onAuth, tema, onAlternarTema }) {
             spellCheck={false}
             required
           />
+          {mode === 'register' && (
+            <small>Não usa seu e-mail aqui: esse nome aparece no seu perfil.</small>
+          )}
         </label>
 
         <label>

@@ -146,6 +146,58 @@ test('push: teto de 5 aparelhos por conta', async () => {
   assert.equal(linhas.length, 5);
 });
 
+test('privacidade: cadastro novo não aceita e-mail como username', async () => {
+  const r = await postJson('/auth/register', { username: 'nova@exemplo.com', password: 'senha123' });
+  assert.equal(r.status, 400);
+  assert.match(r.data.error, /e-mail/);
+});
+
+test('privacidade: conta antiga com e-mail não expõe o e-mail em lugar nenhum', async () => {
+  // Conta legada com "e-mail como username", como as criadas antes da
+  // regra nova: entra direto no banco, com a mesma senha do push_user.
+  await run(
+    "INSERT INTO users (username, password) SELECT 'legada@exemplo.com', password FROM users WHERE username = 'push_user'",
+  );
+
+  // Login continua aceitando o e-mail, mas a sessão só carrega o handle.
+  const login = await postJson('/auth/login', { username: 'legada@exemplo.com', password: 'senha123' });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.username, 'legada');
+  assert.ok(!JSON.stringify(login.data).includes('exemplo.com'));
+
+  const { token } = login.data;
+
+  // Perfil pelo handle, sem o domínio em nenhum campo.
+  const perfil = await fetch(`${baseUrl}/perfil/legada`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(perfil.status, 200);
+  const perfilData = await perfil.json();
+  assert.equal(perfilData.username, 'legada');
+  assert.ok(!JSON.stringify(perfilData).includes('exemplo.com'));
+
+  // Mensagem ao vivo, presença e histórico também só com o handle.
+  const socket = await connectClient(token);
+  const join = await emitWithAck(socket, 'room:join', { roomId: 1 });
+  assert.ok(join.users.every((u) => !String(u.username).includes('@')));
+  const envio = await emitWithAck(socket, 'message:send', { content: 'oi da legada' });
+  assert.equal(envio.ok, true);
+  assert.equal(envio.message.username, 'legada');
+  socket.close();
+
+  const historico = await fetch(`${baseUrl}/rooms/1/messages`, { headers: { Authorization: `Bearer ${token}` } });
+  const mensagens = await historico.json();
+  assert.ok(mensagens.every((m) => !String(m.username).includes('@')));
+  assert.ok(!JSON.stringify(mensagens).includes('exemplo.com'));
+
+  // Ninguém usa o handle da conta legada como nome de exibição.
+  const outra = await postJson('/auth/login', { username: 'outro_audio', password: 'senha123' });
+  const copia = await fetch(`${baseUrl}/perfil`, {
+    method: 'PUT',
+    headers: { Authorization: `Bearer ${outra.data.token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ nome_exibicao: 'legada' }),
+  });
+  assert.equal(copia.status, 400);
+});
+
 test('socket: teto de conexões por conta', async () => {
   const login = await postJson('/auth/login', { username: 'push_user', password: 'senha123' });
   const { token } = login.data;
