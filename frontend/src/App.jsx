@@ -87,6 +87,36 @@ export default function App() {
     setSession({ token, user });
   }, []);
 
+  // Sessões antigas guardaram o usuário sem nome de exibição: busca o perfil
+  // uma vez ao abrir e atualiza a sessão, sem pedir login de novo.
+  const usernameSessao = session?.user?.username;
+  useEffect(() => {
+    if (!usernameSessao) return undefined;
+    let ativo = true;
+    api.get(`/perfil/${encodeURIComponent(usernameSessao)}`)
+      .then(({ data }) => {
+        if (!ativo) return;
+        setSession((atual) => {
+          if (!atual || atual.user.username !== usernameSessao) return atual;
+          if ((atual.user.nome_exibicao || '') === (data.nome_exibicao || '')) return atual;
+          const user = { ...atual.user, nome_exibicao: data.nome_exibicao || '' };
+          localStorage.setItem('devchat:user', JSON.stringify(user));
+          return { ...atual, user };
+        });
+      })
+      .catch(() => {});
+    return () => { ativo = false; };
+  }, [usernameSessao]);
+
+  const handlePerfilSalvo = useCallback((perfil) => {
+    setSession((atual) => {
+      if (!atual || atual.user.username !== perfil.username) return atual;
+      const user = { ...atual.user, nome_exibicao: perfil.nome_exibicao || '' };
+      localStorage.setItem('devchat:user', JSON.stringify(user));
+      return { ...atual, user };
+    });
+  }, []);
+
   const handleLogout = useCallback(() => {
     localStorage.removeItem('devchat:token');
     localStorage.removeItem('devchat:user');
@@ -257,6 +287,7 @@ export default function App() {
       room_id: roomId,
       user_id: session.user.id,
       username: session.user.username,
+      nome_exibicao: session.user.nome_exibicao || '',
       content: envio.content,
       tipo: envio.tipo,
       sticker_id: envio.stickerId || null,
@@ -266,6 +297,7 @@ export default function App() {
         ? {
             id: payload.replyTo.id,
             username: payload.replyTo.username,
+            nome_exibicao: payload.replyTo.nome_exibicao || '',
             trecho: payload.replyTo.tipo === 'figurinha'
               ? 'Figurinha'
               : payload.replyTo.tipo === 'audio'
@@ -361,6 +393,7 @@ export default function App() {
           username={perfilAberto}
           currentUser={session.user}
           onClose={() => setPerfilAberto(null)}
+          onSalvo={handlePerfilSalvo}
         />
       )}
     </div>

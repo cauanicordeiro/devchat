@@ -15,7 +15,7 @@ function desde(data) {
   return d.toLocaleDateString('pt-BR', { month: 'short', year: 'numeric' });
 }
 
-export default function Perfil({ username, currentUser, onClose }) {
+export default function Perfil({ username, currentUser, onClose, onSalvo }) {
   const [perfil, setPerfil] = useState(null);
   const [erro, setErro] = useState('');
   const [editando, setEditando] = useState(false);
@@ -49,6 +49,7 @@ export default function Perfil({ username, currentUser, onClose }) {
     try {
       const { data } = await api.put('/perfil', form);
       setPerfil(data);
+      onSalvo?.(data);
       setEditando(false);
     } catch (err) {
       setErro(err.response?.data?.error || 'Não deu para salvar agora. Tenta de novo?');
