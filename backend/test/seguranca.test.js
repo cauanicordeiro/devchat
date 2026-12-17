@@ -198,6 +198,23 @@ test('privacidade: conta antiga com e-mail não expõe o e-mail em lugar nenhum'
   assert.equal(copia.status, 400);
 });
 
+test('privacidade: conta antiga com username começando com @ não fica sem nome', async () => {
+  await run(
+    "INSERT INTO users (username, password) SELECT '@fantasma', password FROM users WHERE username = 'push_user'",
+  );
+
+  const login = await postJson('/auth/login', { username: '@fantasma', password: 'senha123' });
+  assert.equal(login.status, 200);
+  assert.equal(login.data.user.username, 'fantasma');
+
+  const socket = await connectClient(login.data.token);
+  await emitWithAck(socket, 'room:join', { roomId: 1 });
+  const envio = await emitWithAck(socket, 'message:send', { content: 'oi do fantasma' });
+  assert.equal(envio.ok, true);
+  assert.equal(envio.message.username, 'fantasma');
+  socket.close();
+});
+
 test('socket: teto de conexões por conta', async () => {
   const login = await postJson('/auth/login', { username: 'push_user', password: 'senha123' });
   const { token } = login.data;
