@@ -34,6 +34,14 @@ router.post('/assinar', requireAuth, async (req, res) => {
          p256dh = excluded.p256dh, auth = excluded.auth`,
       [req.user.id, assinatura.endpoint, assinatura.keys.p256dh, assinatura.keys.auth],
     );
+    // Teto de aparelhos por conta: os mais antigos saem da lista.
+    await run(
+      `DELETE FROM push_subscriptions
+       WHERE user_id = ? AND id NOT IN (
+         SELECT id FROM push_subscriptions WHERE user_id = ? ORDER BY id DESC LIMIT 5
+       )`,
+      [req.user.id, req.user.id],
+    );
     return res.status(201).json({ ok: true });
   } catch (err) {
     console.error('Erro ao assinar push:', err.message);

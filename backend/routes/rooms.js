@@ -114,11 +114,13 @@ function slugify(texto) {
 }
 
 const MAX_ROOMS = 60;
+const MAX_ROOMS_POR_USUARIO = 5;
 
 // POST /rooms - qualquer pessoa logada pode criar uma sala para a comunidade
 router.post('/', requireAuth, async (req, res) => {
-  const name = String(req.body?.name || '').trim();
-  const description = String(req.body?.description || '').trim().slice(0, 120);
+  const limpar = (t) => t.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '');
+  const name = limpar(String(req.body?.name || '')).trim();
+  const description = limpar(String(req.body?.description || '')).trim().slice(0, 120);
 
   if (name.length < 3 || name.length > 30) {
     return res.status(400).json({ error: 'O nome da sala precisa ter entre 3 e 30 caracteres.' });
@@ -135,14 +137,20 @@ router.post('/', requireAuth, async (req, res) => {
       return res.status(409).json({ error: 'O limite de salas foi atingido por enquanto.' });
     }
 
+    // Teto por pessoa: ninguém sozinho enche o limite global.
+    const minhas = await get('SELECT COUNT(*) AS n FROM rooms WHERE created_by = ?', [req.user.id]);
+    if (minhas.n >= MAX_ROOMS_POR_USUARIO) {
+      return res.status(409).json({ error: 'Você já criou salas demais por aqui. Usa uma das que já existem.' });
+    }
+
     const existente = await get('SELECT id FROM rooms WHERE slug = ?', [slug]);
     if (existente) {
       return res.status(409).json({ error: 'Já existe uma sala com esse nome.' });
     }
 
     const result = await run(
-      'INSERT INTO rooms (slug, name, description) VALUES (?, ?, ?)',
-      [slug, name, description || `Sala criada pela comunidade`],
+      'INSERT INTO rooms (slug, name, description, created_by) VALUES (?, ?, ?, ?)',
+      [slug, name, description || `Sala criada pela comunidade`, req.user.id],
     );
 
     const room = await get('SELECT id, slug, name, description FROM rooms WHERE id = ?', [result.lastID]);
