@@ -223,3 +223,24 @@ test('socket: teto de conexões por conta', async () => {
   await assert.rejects(connectClient(token), /Muitas conexões/);
   sockets.forEach((s) => s.close());
 });
+
+test('auth: logout revoga o token no servidor (REST e socket)', async () => {
+  // Reusa conta de teste anterior: cadastro tem freio por IP.
+  const entrada = await postJson('/auth/login', { username: 'dona_audio', password: 'senha123' });
+  assert.equal(entrada.status, 200);
+  const { token } = entrada.data;
+  const antes = await fetch(`${baseUrl}/rooms`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(antes.status, 200);
+  const saida = await postJson('/auth/logout', {}, token);
+  assert.equal(saida.status, 200);
+  // O mesmo token, reutilizado depois do logout, não entra mais.
+  const depois = await fetch(`${baseUrl}/rooms`, { headers: { Authorization: `Bearer ${token}` } });
+  assert.equal(depois.status, 401);
+  await assert.rejects(connectClient(token));
+  // Login novo emite token da versão atual e volta a funcionar.
+  const login = await postJson('/auth/login', { username: 'dona_audio', password: 'senha123' });
+  assert.equal(login.status, 200);
+  const volta = await fetch(`${baseUrl}/rooms`, { headers: { Authorization: `Bearer ${login.data.token}` } });
+  assert.equal(volta.status, 200);
+});
+

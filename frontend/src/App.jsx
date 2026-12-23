@@ -120,6 +120,14 @@ export default function App() {
   }, []);
 
   const handleLogout = useCallback(() => {
+    // Revoga a sessão no servidor (o token para de valer lá também);
+    // se a rede falhar, o logout local acontece do mesmo jeito.
+    // O token vai explícito no header: o interceptor do axios lê o
+    // localStorage de forma assíncrona, depois da remoção abaixo.
+    const token = localStorage.getItem('devchat:token');
+    if (token) {
+      api.post('/auth/logout', {}, { headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
+    }
     localStorage.removeItem('devchat:token');
     localStorage.removeItem('devchat:user');
     disconnectSocket();

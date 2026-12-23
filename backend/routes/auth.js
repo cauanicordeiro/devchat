@@ -2,7 +2,7 @@
 const express = require('express');
 const bcrypt = require('bcrypt');
 const { get, run } = require('../db');
-const { signToken } = require('../middleware/auth');
+const { signToken, requireAuth } = require('../middleware/auth');
 const { handlePublico } = require('../handle');
 
 const router = express.Router();
@@ -103,10 +103,24 @@ router.post('/login', async (req, res) => {
     // Conta antiga pode ter e-mail como username: o login aceita o
     // e-mail, mas a sessão só carrega o handle público.
     const publicUser = { id: user.id, username: handlePublico(user.username), nome_exibicao: user.nome_exibicao || '' };
-    return res.json({ token: signToken(publicUser), user: publicUser });
+    const token = signToken({ ...publicUser, token_version: user.token_version || 0 });
+    return res.json({ token, user: publicUser });
   } catch (err) {
     console.error('Erro no login:', err.message);
     return res.status(500).json({ error: 'Erro interno ao fazer login' });
+  }
+});
+
+// Logout de verdade: incrementa a versão da sessão no servidor, então o
+// token usado aqui (e qualquer cópia dele) para de valer na hora, em vez
+// de seguir válido até expirar. Sai de todos os aparelhos da conta.
+router.post('/logout', requireAuth, async (req, res) => {
+  try {
+    await run('UPDATE users SET token_version = token_version + 1 WHERE id = ?', [req.user.id]);
+    return res.json({ ok: true });
+  } catch (err) {
+    console.error('Erro no logout:', err.message);
+    return res.status(500).json({ error: 'Erro interno ao sair' });
   }
 });
 

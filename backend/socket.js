@@ -3,7 +3,7 @@ const { Server } = require('socket.io');
 const fs = require('fs');
 const path = require('path');
 const { get, run, all } = require('./db');
-const { verifyToken } = require('./middleware/auth');
+const { verifyToken, tokenRevogado } = require('./middleware/auth');
 const { FIGURINHAS, EMOJIS_REACAO } = require('./constantes');
 const { notificarNovaMensagem } = require('./push');
 const { handlePublico } = require('./handle');
@@ -196,8 +196,8 @@ function setupSocket(httpServer, corsOrigin) {
       const payload = verifyToken(token);
       // O usuário precisa existir (token de conta apagada não entra) e o
       // nome de exibição vem do banco (o token só carrega username).
-      const row = await get('SELECT id, username, nome_exibicao FROM users WHERE id = ?', [payload.id]);
-      if (!row) return next(new Error('Token inválido ou expirado'));
+      const row = await get('SELECT id, username, nome_exibicao, token_version FROM users WHERE id = ?', [payload.id]);
+      if (!row || tokenRevogado(payload, row)) return next(new Error('Token inválido ou expirado'));
       if ((connectedUsers.get(row.id)?.size || 0) >= MAX_CONEXOES_POR_USUARIO) {
         return next(new Error('Muitas conexões abertas nesta conta'));
       }

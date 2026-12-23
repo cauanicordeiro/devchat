@@ -72,6 +72,8 @@ function initializeDatabase() {
       ['linkedin', "TEXT NOT NULL DEFAULT ''"],
       ['avatar_emoji', "TEXT NOT NULL DEFAULT ''"],
       ['nome_exibicao', "TEXT NOT NULL DEFAULT ''"],
+      // Revogação de sessão: logout incrementa e mata todos os tokens antigos.
+      ['token_version', 'INTEGER NOT NULL DEFAULT 0'],
     ];
     db.all('PRAGMA table_info(users)', (err, colunas) => {
       const existentes = new Set(err ? [] : colunas.map((c) => c.name));

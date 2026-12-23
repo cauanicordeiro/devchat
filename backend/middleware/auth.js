@@ -13,7 +13,18 @@ const JWT_SECRET = process.env.JWT_SECRET || (() => {
 })();
 
 function signToken(user) {
-  return jwt.sign({ id: user.id, username: user.username }, JWT_SECRET, { expiresIn: '7d' });
+  // tv = versão da sessão no banco. Logout incrementa a versão e todo
+  // token emitido antes (inclusive cópia guardada) deixa de valer.
+  return jwt.sign(
+    { id: user.id, username: user.username, tv: user.token_version || 0 },
+    JWT_SECRET,
+    { expiresIn: '7d' },
+  );
+}
+
+// Token antigo (sem tv) conta como versão 0: vale até o primeiro logout.
+function tokenRevogado(payload, userRow) {
+  return (payload.tv || 0) !== (userRow.token_version || 0);
 }
 
 function verifyToken(token) {
@@ -32,8 +43,8 @@ async function requireAuth(req, res, next) {
 
   try {
     const payload = verifyToken(token);
-    const user = await get('SELECT id, username FROM users WHERE id = ?', [payload.id]);
-    if (!user) {
+    const user = await get('SELECT id, username, token_version FROM users WHERE id = ?', [payload.id]);
+    if (!user || tokenRevogado(payload, user)) {
       return res.status(401).json({ error: 'Token inválido ou expirado' });
     }
     req.user = { id: user.id, username: user.username };
@@ -43,4 +54,4 @@ async function requireAuth(req, res, next) {
   }
 }
 
-module.exports = { signToken, verifyToken, requireAuth };
+module.exports = { signToken, verifyToken, requireAuth, tokenRevogado };
