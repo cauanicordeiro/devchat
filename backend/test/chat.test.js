@@ -288,3 +288,43 @@ test('recursos novos: resposta citada, figurinha, reação e áudio', async () =
     socketBruno.disconnect();
   }
 });
+
+test('edição: só o autor altera texto na sala e todos recebem a mudança', async () => {
+  const autora = (await postJson('/auth/register', { username: 'editora', password: '123456' })).data;
+  const colega = (await postJson('/auth/register', { username: 'leitor', password: '123456' })).data;
+  const [sala, outra] = (await getJson('/rooms', autora.token)).data;
+  const a = await connectClient(autora.token);
+  const b = await connectClient(colega.token);
+  try {
+    for (const socket of [a, b]) await emitWithAck(socket, 'room:join', { roomId: sala.id });
+    const { message } = await emitWithAck(a, 'message:send', { content: 'Antes' });
+    const editar = (socket, content, messageId = message.id) =>
+      emitWithAck(socket, 'message:edit', { messageId, content });
+    assert.ok((await editar(b, 'De outra pessoa')).error);
+    assert.ok((await editar(a, '  ')).error);
+    assert.ok((await editar(a, 'a'.repeat(501))).error);
+    const sticker = await emitWithAck(a, 'message:send', { tipo: 'figurinha', stickerId: 'foguete' });
+    assert.ok((await editar(a, 'Texto', sticker.message.id)).error);
+    await emitWithAck(a, 'room:join', { roomId: outra.id });
+    assert.ok((await editar(a, 'De outra sala')).error);
+    await emitWithAck(a, 'room:join', { roomId: sala.id });
+
+    const eventos = [a, b].map((socket) => waitForEvent(socket, 'message:edited'));
+    const texto = 'b'.repeat(500);
+    assert.ok((await editar(a, texto)).ok);
+    const [propria, recebida] = await Promise.all(eventos);
+    assert.deepEqual(propria, recebida);
+    assert.equal(recebida.id, message.id);
+    assert.equal(recebida.room_id, sala.id);
+    assert.equal(recebida.content, texto);
+    assert.ok(recebida.edited_at);
+
+    const historico = (await getJson(`/rooms/${sala.id}/messages`, colega.token)).data;
+    const salva = historico.find((m) => m.id === message.id);
+    assert.equal(salva.content, texto);
+    assert.equal(salva.edited_at, recebida.edited_at);
+  } finally {
+    a.disconnect();
+    b.disconnect();
+  }
+});

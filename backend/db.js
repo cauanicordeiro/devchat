@@ -89,6 +89,7 @@ function initializeDatabase() {
     const colunasNovas = [
       ['tipo', "TEXT NOT NULL DEFAULT 'texto'"],
       ['reply_to_id', 'INTEGER'],
+      ['edited_at', 'DATETIME'],
       ['sticker_id', 'TEXT'],
       ['audio_url', 'TEXT'],
       ['audio_duracao', 'INTEGER'],
