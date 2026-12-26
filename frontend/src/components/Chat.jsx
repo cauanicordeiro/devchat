@@ -73,9 +73,49 @@ function AudioPlayer({ url, duracao }) {
   );
 }
 
-export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onReact, onUploadAudio, onTypingChange, onVerPerfil }) {
+function EditorMensagem({ message, onEdit, fechar }) {
+  const [texto, setTexto] = useState(message.content);
+  const [salvando, setSalvando] = useState(false);
+  const [erro, setErro] = useState('');
+  const invalido = !texto.trim() || texto.length > 500 || texto.trim() === message.content;
+
+  async function salvar(event) {
+    event.preventDefault();
+    if (invalido || salvando) return;
+    setSalvando(true);
+    try {
+      await onEdit(message.id, texto.trim());
+      fechar();
+    } catch (err) {
+      setErro(err.message);
+      setSalvando(false);
+    }
+  }
+
+  return (
+    <form className="editor-mensagem" onSubmit={salvar} onClick={(e) => e.stopPropagation()}>
+      <textarea
+        autoFocus
+        aria-label="Editar texto da mensagem"
+        maxLength={500}
+        value={texto}
+        disabled={salvando}
+        onChange={(e) => setTexto(e.target.value)}
+        onKeyDown={(e) => { if (e.key === 'Escape') fechar(); }}
+      />
+      <small>{texto.length}/500</small>
+      <button type="button" disabled={salvando} onClick={fechar}>Cancelar</button>
+      <button type="submit" disabled={invalido || salvando}>Salvar</button>
+      {erro && <span role="alert">{erro}</span>}
+    </form>
+  );
+}
+
+export default function Chat({ room, messages, typingUsers, onlineCount, currentUser, onSend, onEdit, onReact, onUploadAudio, onTypingChange, onVerPerfil }) {
   const [draft, setDraft] = useState('');
-  const [respondendo, setRespondendo] = useState(null);
+  const [editando, setEditando] = useState(null);
+  const [respostaId, setRespostaId] = useState(null);
+  const respondendo = respostaId ? messages.find((m) => m.id === respostaId) : null;
   const [painel, setPainel] = useState(null); // 'emoji' | 'figurinhas' | null
   const [acoesAbertas, setAcoesAbertas] = useState(null); // id da mensagem com ações visíveis
   const [destacada, setDestacada] = useState(null);
@@ -116,10 +156,10 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     setTimeout(() => setDestacada(null), 1600);
   }
 
+  const ultima = messages[messages.length - 1];
   useEffect(() => {
     const el = listRef.current;
     if (!el) return;
-    const ultima = messages[messages.length - 1];
     const minha = ultima && ultima.user_id === currentUser.id;
     // Só desce sozinho se a pessoa já está perto do fim ou se a mensagem é dela:
     // quem está lendo o histórico não é puxado para baixo.
@@ -128,10 +168,11 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     } else if (ultima) {
       setNovasAbaixo((n) => n + 1);
     }
-  }, [messages, currentUser.id]);
+  }, [ultima?.id, ultima?.user_id, currentUser.id]);
 
   useEffect(() => {
-    setRespondendo(null);
+    setEditando(null);
+    setRespostaId(null);
     setPainel(null);
     setAcoesAbertas(null);
   }, [room.id]);
@@ -161,7 +202,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
     if (!text) return;
     onSend({ content: text, tipo: 'texto', replyTo: respondendo });
     setDraft('');
-    setRespondendo(null);
+    setRespostaId(null);
     setPainel(null);
     if (campoRef.current) campoRef.current.style.height = 'auto';
     clearTimeout(typingTimer.current);
@@ -187,7 +228,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
 
   function enviarFigurinha(fig) {
     onSend({ tipo: 'figurinha', stickerId: fig.id, replyTo: respondendo });
-    setRespondendo(null);
+    setRespostaId(null);
     setPainel(null);
   }
 
@@ -215,7 +256,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
         try {
           const url = await onUploadAudio(blob);
           onSend({ tipo: 'audio', audioUrl: url, audioDuracao: Math.min(duracao, AUDIO_MAX_SEGUNDOS), replyTo: respondendo });
-          setRespondendo(null);
+          setRespostaId(null);
         } catch {
           setErroAudio('Não consegui enviar o áudio. Tenta de novo?');
         }
@@ -297,8 +338,30 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
                 <span className="figurinha" role="img" aria-label={`Figurinha: ${figurinha.label}`}>{figurinha.glyph}</span>
               ) : message.tipo === 'audio' ? (
                 <AudioPlayer url={message.audio_url} duracao={message.audio_duracao} />
+              ) : editando === message.id ? (
+                <EditorMensagem
+                  message={message}
+                  onEdit={onEdit}
+                  fechar={() => setEditando((id) => id === message.id ? null : id)}
+                />
               ) : (
-                <p>{message.content}</p>
+                <p>
+                  {message.content}
+                  {message.edited_at && <small className="editada">editada</small>}
+                  {mine && message.id > 0 && (
+                    <button
+                      type="button"
+                      className="editar-mensagem"
+                      title="Editar mensagem"
+                      aria-label="Editar mensagem"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setAcoesAbertas(null);
+                        setEditando(message.id);
+                      }}
+                    >✎</button>
+                  )}
+                </p>
               )}
               {message.reactions?.length > 0 && (
                 <div className="reacoes">
@@ -319,7 +382,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
                 <div className="msg-acoes" onClick={(e) => e.stopPropagation()}>
                   <button
                     type="button"
-                    onClick={() => { setRespondendo(message); setAcoesAbertas(null); campoRef.current?.focus(); }}
+                    onClick={() => { setRespostaId(message.id); setAcoesAbertas(null); campoRef.current?.focus(); }}
                   >
                     ↩ Responder
                   </button>
@@ -358,7 +421,7 @@ export default function Chat({ room, messages, typingUsers, onlineCount, current
             Respondendo a <strong>{respondendo.nome_exibicao || handlePublico(respondendo.username)}</strong>:{' '}
             {respondendo.tipo === 'figurinha' ? 'Figurinha' : respondendo.tipo === 'audio' ? 'Mensagem de voz' : String(respondendo.content || '').slice(0, 60)}
           </span>
-          <button type="button" onClick={() => setRespondendo(null)} aria-label="Cancelar resposta">✕</button>
+          <button type="button" onClick={() => setRespostaId(null)} aria-label="Cancelar resposta">✕</button>
         </div>
       )}
 
