@@ -34,7 +34,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
 
     const rows = await all(
       `SELECT m.id, m.room_id, m.user_id, u.username, u.nome_exibicao, m.content, m.tipo,
-              m.sticker_id, m.audio_url, m.audio_duracao, m.reply_to_id, m.created_at,
+              m.sticker_id, m.audio_url, m.audio_duracao, m.reply_to_id, m.created_at, m.edited_at,
               ru.username AS reply_username, ru.nome_exibicao AS reply_nome_exibicao, rm.content AS reply_content, rm.tipo AS reply_tipo
        FROM messages m
        JOIN users u ON u.id = m.user_id
@@ -58,6 +58,7 @@ router.get('/:id/messages', requireAuth, async (req, res) => {
       audio_url: row.audio_url,
       audio_duracao: row.audio_duracao,
       created_at: row.created_at,
+      edited_at: row.edited_at,
       reply_to: row.reply_to_id
         ? {
             id: row.reply_to_id,

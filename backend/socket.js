@@ -9,6 +9,7 @@ const { notificarNovaMensagem } = require('./push');
 const { handlePublico } = require('./handle');
 
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_EDIT_LENGTH = 500;
 const AUDIO_URL_RE = /^\/audio\/[a-f0-9]{32}\.(webm|mp4|ogg|m4a|mp3)$/;
 const UPLOADS_DIR = path.join(__dirname, 'uploads');
 
@@ -353,6 +354,40 @@ function setupSocket(httpServer, corsOrigin) {
       } catch (err) {
         console.error('Erro ao enviar mensagem:', err.message);
         if (ack) ack({ error: 'Erro interno ao enviar mensagem' });
+      }
+    });
+
+    // Uma edição não gera nova mensagem, notificação ou reação.
+    socket.on('message:edit', async (payload, ack) => {
+      const responder = typeof ack === 'function' ? ack : () => {};
+      const roomId = currentRoomId;
+      if (!dentroDoLimite(user.id, 'edicao', 10, 10000)) {
+        return responder({ error: 'Aguarde alguns segundos antes de editar novamente.' });
+      }
+      const { messageId, content } = payload || {};
+      const text = typeof content === 'string' ? limparTexto(content).trim() : '';
+      if (!roomId || !Number.isSafeInteger(messageId) || messageId <= 0) {
+        return responder({ error: 'Mensagem inválida para esta sala.' });
+      }
+      if (!text || text.length > MAX_EDIT_LENGTH) {
+        return responder({ error: `A edição deve ter de 1 a ${MAX_EDIT_LENGTH} caracteres.` });
+      }
+
+      try {
+        const editedAt = new Date().toISOString();
+        const { changes } = await run(
+          `UPDATE messages SET content = ?, edited_at = ?
+           WHERE id = ? AND room_id = ? AND user_id = ? AND tipo = 'texto'`,
+          [text, editedAt, messageId, roomId, user.id],
+        );
+        if (!changes) return responder({ error: 'Não foi possível editar esta mensagem.' });
+        io.to(roomKey(roomId)).emit('message:edited', {
+          id: messageId, room_id: roomId, content: text, edited_at: editedAt,
+        });
+        responder({ ok: true });
+      } catch (err) {
+        console.error('Erro ao editar mensagem:', err.message);
+        responder({ error: 'Erro interno ao editar mensagem.' });
       }
     });
 

@@ -427,6 +427,36 @@ input:focus {
   overflow-wrap: anywhere;
 }
 
+.editada {
+  margin-left: 0.45rem;
+  font-size: 0.75rem;
+  opacity: 0.75;
+}
+
+.editar-mensagem {
+  margin-left: 0.25rem;
+  min-width: 1.6rem;
+  min-height: 1.6rem;
+}
+
+.editor-mensagem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(20rem, 55vw);
+}
+
+.editor-mensagem textarea {
+  width: 100%;
+  min-height: 5rem;
+  resize: vertical;
+}
+
+.editor-mensagem small { margin-right: auto; }
+.editor-mensagem button { font-weight: 600; }
+.editor-mensagem button:disabled { opacity: 0.55; cursor: default; }
+
 .empty-state {
   color: var(--text-muted);
   text-align: center;

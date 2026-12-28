@@ -73,7 +73,13 @@ export default function App() {
           if (id < 0 && antiga.user_id === m.user_id && antiga.content === m.content) porId.delete(id);
         }
       }
-      porId.set(m.id, m);
+      // O histórico solicitado antes da edição pode chegar depois dela.
+      const atual = porId.get(m.id);
+      if (atual?.edited_at && (!m.edited_at || m.edited_at < atual.edited_at)) {
+        porId.set(m.id, { ...m, content: atual.content, edited_at: atual.edited_at });
+      } else {
+        porId.set(m.id, m);
+      }
     }
     const lista = [...porId.values()].sort((x, y) => (x.id > 0 && y.id > 0 ? x.id - y.id : 0));
     cacheRef.current.set(roomId, lista);
@@ -180,6 +186,18 @@ export default function App() {
       if (message.room_id !== activeRoomRef.current?.id && message.user_id !== session.user.id) {
         setNaoLidas((prev) => ({ ...prev, [message.room_id]: (prev[message.room_id] || 0) + 1 }));
       }
+    });
+
+    socket.on('message:edited', (edit) => {
+      const lista = (cacheRef.current.get(edit.room_id) || []).map((m) => {
+        if (m.id === edit.id) return { ...m, ...edit };
+        if (m.reply_to?.id === edit.id) {
+          return { ...m, reply_to: { ...m.reply_to, trecho: edit.content.slice(0, 80) } };
+        }
+        return m;
+      });
+      cacheRef.current.set(edit.room_id, lista);
+      if (activeRoomRef.current?.id === edit.room_id) setMessages(lista);
     });
 
     socket.on('reaction:update', ({ messageId, reactions }) => {
@@ -348,6 +366,14 @@ export default function App() {
     });
   }, [session]);
 
+  const editMessage = useCallback(async (messageId, content) => {
+    const socket = socketRef.current;
+    if (!socket?.connected) throw new Error('Sem conexão. Tente novamente.');
+    const resposta = await socket.timeout(8000).emitWithAck('message:edit', { messageId, content })
+      .catch(() => { throw new Error('Edição não confirmada. Tente novamente.'); });
+    if (resposta.error) throw new Error(resposta.error);
+  }, []);
+
   const reactToMessage = useCallback((messageId, emoji) => {
     socketRef.current?.emit('reaction:toggle', { messageId, emoji });
   }, []);
@@ -388,6 +414,7 @@ export default function App() {
           onlineCount={onlineUsers.length}
           currentUser={session.user}
           onSend={sendMessage}
+          onEdit={editMessage}
           onReact={reactToMessage}
           onUploadAudio={uploadAudio}
           onTypingChange={handleTypingChange}

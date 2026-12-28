@@ -133,6 +133,7 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 | `room:join`                 | `{ roomId }`       | Entra na sala (responde com ack + presença)|
 | `room:leave`                | —                  | Sai da sala atual                          |
 | `message:send`              | `{ content, tipo?, stickerId?, audioUrl?, audioDuracao?, replyToId? }` | Envia mensagem (texto, figurinha ou áudio, com citação opcional) |
+| `message:edit`              | `{ messageId, content }` | Edita um texto próprio na sala atual (1 a 500 caracteres) |
 | `reaction:toggle`           | `{ messageId, emoji }` | Adiciona/remove reação em uma mensagem |
 | `typing:start`              | —                  | Avisa que começou a digitar                |
 | `typing:stop`               | —                  | Avisa que parou de digitar                 |
@@ -140,6 +141,7 @@ Conexão autenticada com o JWT em `socket.handshake.auth.token`.
 | Evento (servidor → cliente) | Payload                        | Descrição                        |
 | --------------------------- | ------------------------------ | -------------------------------- |
 | `message:new`               | mensagem completa              | Nova mensagem na sala            |
+| `message:edited`            | `{ id, room_id, content, edited_at }` | Atualiza texto e marca de edição na sala |
 | `presence:update`           | `{ roomId, users }`            | Lista de usuários online da sala |
 | `typing:update`             | `{ roomId, user, typing }`     | Alguém começou/parou de digitar  |
 | `reaction:update`           | `{ messageId, reactions }`     | Reações atualizadas de uma mensagem |
